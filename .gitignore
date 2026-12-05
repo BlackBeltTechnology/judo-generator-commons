@@ -69,3 +69,5 @@ wercker.env
 .gemini
 .opencode
 .agent
+.agents/skills/openspec-*
+.agents/skills/.openspec-target
