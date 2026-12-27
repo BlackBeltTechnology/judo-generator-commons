@@ -446,6 +446,10 @@
                 <extensions>true</extensions>
                 <configuration>
                     <instructions>
+                        <Import-Package>
+                            com.google.common.*;version="[30.0,34)",
+                            *
+                        </Import-Package>
                         <Include-Resource>
                             {maven-resources}
                         </Include-Resource>
