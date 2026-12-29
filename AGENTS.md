@@ -644,12 +644,12 @@ public void testFeature() throws Exception {
 - `ch.qos.logback:logback-classic:1.5.12`
 
 **Build**:
-- `org.projectlombok:lombok:1.18.34` (provided)
+- `org.projectlombok:lombok:1.18.48` (provided)
 
 **Test**:
 - `org.junit.jupiter:junit-jupiter:5.5.1`
 - `org.hamcrest:hamcrest:2.1`
-- `org.mockito:mockito-core:3.0.0`
+- `org.mockito:mockito-core:5.25.0`
 
 ### Maven Plugins
 
@@ -659,7 +659,7 @@ public void testFeature() throws Exception {
 - `flatten-maven-plugin:1.1.0` - CI-friendly properties
 
 **Quality**:
-- `jacoco-maven-plugin:0.8.12` - Code coverage
+- `jacoco-maven-plugin:0.8.16` - Code coverage
 - `sonar-maven-plugin:3.9.1.2184` - SonarQube integration
 
 **Test**:
