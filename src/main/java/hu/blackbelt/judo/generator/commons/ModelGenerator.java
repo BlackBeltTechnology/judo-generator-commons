@@ -559,18 +559,26 @@ public class ModelGenerator<M> {
             );
     }
 
-    /*
-    public static <D> Consumer<D> getDirectoryCleanerFromChecksumCalculatorForActor(
-            Function<D, File> actorTypeTargetDirectoryResolver,
-            Function<D, String> actorTypeNameResolver) {
-        return e -> cleanGeneratedFromChecksumInDirectory(actorTypeTargetDirectoryResolver.apply(e), GENERATED_FILES + "-" + actorTypeNameResolver.apply(e));
-
+    public static <D> Consumer<D> getDirectoryCleanerForActor(
+        Function<D, File> actorTypeTargetDirectoryResolver,
+        Function<D, String> actorTypeNameResolver
+    ) {
+        return e ->
+            cleanGeneratedFromChecksumInDirectory(
+                actorTypeTargetDirectoryResolver.apply(e),
+                GENERATED_FILES + "-" + actorTypeNameResolver.apply(e)
+            );
     }
 
-    public static Runnable getDirectoryCleanerFromChecksumCalculator(Supplier<File> targetDirectoryResolver) {
-        return () -> cleanGeneratedFromChecksumInDirectory(targetDirectoryResolver.get(), GENERATED_FILES);
+    public static Runnable getDirectoryCleaner(
+        Supplier<File> targetDirectoryResolver
+    ) {
+        return () ->
+            cleanGeneratedFromChecksumInDirectory(
+                targetDirectoryResolver.get(),
+                GENERATED_FILES
+            );
     }
-    */
 
     public static <D> Consumer<D> getDirectoryGitignoreSynchronizerForActor(
         Function<D, File> actorTypeTargetDirectoryResolver,
@@ -633,27 +641,56 @@ public class ModelGenerator<M> {
         );
     }
 
+    /**
+     * Deletes the generated files which are unchanged since the generation. Changed files and files in
+     * <code>.generator-ignore</code> are kept, together with their entries in the index. After a checksum reset it is
+     * not known whether a file was changed, so these files are kept too.
+     */
     public static void cleanGeneratedFromChecksumInDirectory(
         File targetDirectory,
         String generatorFilesName
     ) {
+        Collection<GeneratorFileEntry> savedFileEntryCollection =
+            readGeneratedFiles(targetDirectory, generatorFilesName);
+        if (savedFileEntryCollection.isEmpty()) {
+            return;
+        }
+
         GeneratorIgnore generatorIgnore = new GeneratorIgnore(
             targetDirectory.toPath()
         );
-        readGeneratedFiles(targetDirectory, generatorFilesName)
-            .stream()
-            .filter(f -> {
-                Path filePath = new File(targetDirectory, f.getPath()).toPath();
-                boolean isIgnored = generatorIgnore.shouldExcludeFile(filePath);
-                if (isIgnored) {
-                    log.debug("File '{}' is in .generator-ignore, skipping clean deletion", f.getPath());
+        List<GeneratorFileEntry> kept = new ArrayList<>();
+        List<String> changed = new ArrayList<>();
+        for (GeneratorFileEntry entry : savedFileEntryCollection) {
+            File file = new File(targetDirectory, entry.getPath());
+            if (!file.exists()) {
+                continue;
+            }
+            if (generatorIgnore.shouldExcludeFile(file.toPath())) {
+                log.debug("File '{}' is in .generator-ignore, skipping clean deletion", entry.getPath());
+                kept.add(entry);
+            } else if (!ChecksumUtil.getMD5(file.toPath()).equals(entry.getChecksum())) {
+                changed.add(entry.getPath());
+                kept.add(entry);
+            } else {
+                log.debug("Cleaning generated file: {}", entry.getPath());
+                if (!file.delete()) {
+                    log.warn("Failed to delete file: {}", file.getAbsolutePath());
+                    kept.add(entry);
                 }
-                return !isIgnored;
-            })
-            .forEach(e -> {
-                log.info("Cleaning generated file: {}", e.getPath());
-                deleteExitingFileInDirectory(targetDirectory, e.getPath());
-            });
+            }
+        }
+
+        if (!changed.isEmpty()) {
+            log.warn(
+                "{} generated file(s) in {} are kept, because they were changed or their checksum was reset:\n\t{}",
+                changed.size(),
+                targetDirectory.getAbsolutePath(),
+                String.join("\n\t", changed)
+            );
+        }
+        // An empty index means the same as no index
+        writeGeneratedFiles(targetDirectory, kept, generatorFilesName);
     }
 
     public static void synchronizeGeneratorIgnoredFileWithGitignoreInDirectory(
@@ -670,19 +707,6 @@ public class ModelGenerator<M> {
                 .filter(e -> !fileIsIgnored.apply(e.getPath()))
                 .toList()
         );
-    }
-
-    public static void deleteExitingFileInDirectory(
-        File targetDirectory,
-        String filePath
-    ) {
-        File f = new File(targetDirectory, filePath);
-        if (f.exists()) {
-            log.debug("Deleting file: {}", f.getAbsolutePath());
-            if (!f.delete()) {
-                log.warn("Failed to delete file: {}", f.getAbsolutePath());
-            }
-        }
     }
 
     public static List<GeneratorFileEntry> getGeneratorFiles(
@@ -995,20 +1019,19 @@ public class ModelGenerator<M> {
         getDirectoryChecksumRemover(parameter.targetDirectoryResolver).run();
     }
 
+    /**
+     * Cleans the common target directory only. For the directories of actors use
+     * {@link #cleanGeneratedFromChecksumInDirectory(GeneratorParameter, Collection)}.
+     */
     public static void cleanGeneratedFromChecksum(
         GeneratorParameter.GeneratorParameterBuilder builder
     ) throws Exception {
-        resetChecksums(builder.build());
+        cleanGeneratedFromChecksum(builder.build());
     }
 
     public static void cleanGeneratedFromChecksum(GeneratorParameter parameter)
         throws Exception {
-        getDirectoryChecksumRemover(parameter.targetDirectoryResolver);
-
-        getDirectoryChecksumRemoverForActor(
-            parameter.getDiscriminatorTargetDirectoryResolver(),
-            parameter.getDiscriminatorTargetNameResolver()
-        );
+        getDirectoryCleaner(parameter.targetDirectoryResolver).run();
     }
 
     public static <T> void cleanGeneratedFromChecksumInDirectory(
@@ -1016,12 +1039,12 @@ public class ModelGenerator<M> {
         Collection<T> discriminators
     ) throws Exception {
         discriminators.forEach(
-            getDirectoryChecksumRemoverForActor(
+            getDirectoryCleanerForActor(
                 parameter.getDiscriminatorTargetDirectoryResolver(),
                 parameter.getDiscriminatorTargetNameResolver()
             )
         );
-        getDirectoryChecksumRemover(parameter.targetDirectoryResolver).run();
+        getDirectoryCleaner(parameter.targetDirectoryResolver).run();
     }
 
     public static void synchronizeGitignore(

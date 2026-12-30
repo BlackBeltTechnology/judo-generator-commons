@@ -54,7 +54,7 @@ flowchart TD
     GM --> GT
 ```
 
-**ModelGenerator** - Central orchestrator with methods: `generateToDirectory()`, `resetChecksums()`, `recalculateChecksumToDirectory()`, `cleanGeneratedFromChecksum()`
+**ModelGenerator** - Central orchestrator with methods: `generateToDirectory()`, `resetChecksums()`, `recalculateChecksumToDirectory()`, `cleanGeneratedFromChecksumInDirectory()` (deletes unchanged generated files only)
 
 **ModelGeneratorContext** - State management: Handlebars engine, SpringEL context, helper registration, value resolvers
 
