@@ -138,7 +138,7 @@ them.
 
 ### Clean Generated Files
 
-Deletes the generated files that nobody changed. Changed files are kept and listed in a warning, files in `.generator-ignore` are kept too. After `resetChecksumsInDirectory` it is unknown whether a file was changed, so nothing is deleted.
+Deletes the generated files that nobody changed. Changed files are kept and listed in a warning, files in `.generator-ignore` are kept too. Files whose checksum was reset by `resetChecksumsInDirectory` are kept too, because it is unknown whether they were changed.
 
 ```java
 ModelGenerator.cleanGeneratedFromChecksumInDirectory(param, discriminators);
