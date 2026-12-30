@@ -55,7 +55,9 @@ Each line contains: `relative-path,md5-checksum`
 
 ## Checksum Ignore
 
-The `.generator-checksum-ignore` file allows overwriting modified files:
+The `.generator-checksum-ignore` file allows overwriting modified files. A manual change causes no error, and is
+overwritten as soon as the generated content changes. A missing file is written again. To keep a manual change, use
+`.generator-ignore`:
 
 ```
 # Allow overwriting these patterns

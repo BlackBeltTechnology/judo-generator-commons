@@ -189,7 +189,7 @@ config/*.properties
 Create `.generator-checksum-ignore` to allow regenerating modified files:
 
 ```
-# Always regenerate these
+# No error for manual changes, overwritten when the generated content changes
 generated/config/*.xml
 ```
 

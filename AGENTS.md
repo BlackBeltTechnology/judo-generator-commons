@@ -436,15 +436,16 @@ generated/*
 3. Compare:
    - Match → File unchanged, may skip write
    - Mismatch → File manually modified
-     - If in .generator-checksum-ignore → Write anyway
+     - If in .generator-checksum-ignore → No error, written when the generated content changed
+     - If the saved checksum is empty (after a reset) → No error, written again
      - Else → Error: "Generated file modified"
 4. Write new checksums to .generated-files
 ```
 
 **Checksum Ignore** (`.generator-checksum-ignore`):
 - Same GLOB format as .generator-ignore
-- Allows overwriting manually modified files
-- Use case: Intentional manual edits
+- Allows overwriting manually modified files, also writes missing ones
+- Use case: files that a formatter or tool changes. To keep an edit, use .generator-ignore
 
 **Implementation** (`ChecksumUtil.java`):
 - MD5 hash via MessageDigest

@@ -143,16 +143,74 @@ public class ModelGeneratorTest {
         assertFalse(file3.toFile().exists());
     }
 
-    @Test
-    void testChecksumIgnore() throws IOException {
-        ModelGenerator.writeDirectory(generatedFileCollecton, tmpTargetDir.toFile(), ModelGenerator.GENERATED_FILES, true);
+    private void write(Collection<GeneratedFile> files) {
+        ModelGenerator.writeDirectory(files, tmpTargetDir.toFile(), ModelGenerator.GENERATED_FILES, true);
+    }
 
-        Path checksumIgnoreFile = absolutePathFor(".generator-checksum-ignore");
+    private String contentOf(Path path) throws IOException {
+        return new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
+    }
+
+    private Collection<GeneratedFile> withNewContentOfFile1() {
+        return generatedFileCollecton.stream()
+                .map(f -> f.getPath().equals("level1/file1")
+                        ? GeneratedFile.builder().path(f.getPath()).content("level1/file1 v2".getBytes(StandardCharsets.UTF_8)).build()
+                        : f)
+                .collect(Collectors.toList());
+    }
+
+    @Test
+    void testChecksumIgnoredFileIsKeptUntilGeneratedContentChanges() throws IOException {
+        write(generatedFileCollecton);
+        writeFile(tmpTargetDir.toFile(), ChecksumIgnore.GENERATOR_IGNORE_FILE, ImmutableList.of("level1/file1"));
+        Path file1 = absolutePathFor("level1", "file1");
+        Files.write(file1, "level1/file1Modified".getBytes(StandardCharsets.UTF_8));
+
+        write(generatedFileCollecton);
+        assertEquals("level1/file1Modified", contentOf(file1));
+
+        write(withNewContentOfFile1());
+        assertEquals("level1/file1 v2", contentOf(file1));
+    }
+
+    @Test
+    void testMissingChecksumIgnoredFileIsWritten() throws IOException {
+        writeFile(tmpTargetDir.toFile(), ChecksumIgnore.GENERATOR_IGNORE_FILE, ImmutableList.of("level1/file1"));
         Path file1 = absolutePathFor("level1", "file1");
 
+        write(generatedFileCollecton);
+        assertEquals("level1/file1", contentOf(file1));
+
+        Files.delete(file1);
+        write(generatedFileCollecton);
+        assertEquals("level1/file1", contentOf(file1));
+    }
+
+    @Test
+    void testGeneratorIgnoreWinsOverChecksumIgnore() throws IOException {
+        write(generatedFileCollecton);
+        writeFile(tmpTargetDir.toFile(), ChecksumIgnore.GENERATOR_IGNORE_FILE, ImmutableList.of("level1/file1"));
+        writeFile(tmpTargetDir.toFile(), GeneratorIgnore.GENERATOR_IGNORE_FILE, ImmutableList.of("level1/file1"));
+        Path file1 = absolutePathFor("level1", "file1");
         Files.write(file1, "level1/file1Modified".getBytes(StandardCharsets.UTF_8));
-        Files.write(checksumIgnoreFile, "level1/file1".getBytes(StandardCharsets.UTF_8));
-        ModelGenerator.writeDirectory(generatedFileCollecton, tmpTargetDir.toFile(), ModelGenerator.GENERATED_FILES, true);
+
+        write(withNewContentOfFile1());
+        assertEquals("level1/file1Modified", contentOf(file1));
+    }
+
+    @Test
+    void testResetChecksumForcesRegeneration() throws IOException {
+        write(generatedFileCollecton);
+        Path file1 = absolutePathFor("level1", "file1");
+        Files.write(file1, "level1/file1Modified".getBytes(StandardCharsets.UTF_8));
+
+        ModelGenerator.resetGeneratedFilesChecksum(tmpTargetDir.toFile(), ModelGenerator.GENERATED_FILES);
+        write(generatedFileCollecton);
+        assertEquals("level1/file1", contentOf(file1));
+
+        // the checksums are back, so the next manual change is reported again
+        Files.write(file1, "level1/file1Modified".getBytes(StandardCharsets.UTF_8));
+        assertThrows(IllegalStateException.class, () -> write(generatedFileCollecton));
     }
 
     @Test

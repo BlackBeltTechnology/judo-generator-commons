@@ -62,8 +62,23 @@ During `writeDirectory()`, the engine SHALL compare the on-disk checksum of each
 
 #### Scenario: Checksum mismatch bypassed by checksum-ignore
 - **GIVEN** a manually edited generated file whose path matches a pattern in `.generator-checksum-ignore`
-- **WHEN** the generator attempts to write
+- **WHEN** the generator runs and the generated content differs from the last recorded one
 - **THEN** the file is overwritten without error
+
+#### Scenario: Generated content of a checksum-ignored file is unchanged
+- **GIVEN** a manually edited generated file whose path matches a pattern in `.generator-checksum-ignore`
+- **WHEN** the generator runs and the generated content is the same as the last recorded one
+- **THEN** no error is thrown and the file keeps the manual change
+
+#### Scenario: Missing checksum-ignored file
+- **GIVEN** a path that matches a pattern in `.generator-checksum-ignore` and does not exist on disk
+- **WHEN** the generator runs
+- **THEN** the file is written
+
+#### Scenario: Generation after a checksum reset
+- **GIVEN** an index whose checksums were emptied by `resetChecksum`
+- **WHEN** the generator runs
+- **THEN** all files are written again without error, and their checksums are recorded
 
 ### Requirement: Support checksum ignore patterns
 

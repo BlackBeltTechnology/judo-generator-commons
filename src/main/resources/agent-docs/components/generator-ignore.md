@@ -110,7 +110,7 @@ Patterns from all levels are combined, with more specific (deeper) patterns taki
 |--------|--------------------|-----------------------------|
 | File tracked | Yes | Yes |
 | Checksum validated | Yes | No |
-| File written | No | Yes (overwritten) |
+| File written | No | Yes, when missing or when the generated content changes |
 | Use case | Preserve manual edits | Allow regeneration |
 
 ## GitIgnore Synchronization

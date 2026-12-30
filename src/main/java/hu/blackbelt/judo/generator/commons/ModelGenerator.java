@@ -367,17 +367,15 @@ public class ModelGenerator<M> {
                             new File(targetDirectory, f.getPath()).toPath()
                         )
                     )
-                    .filter(
-                        f ->
-                            !"".equals(f.getChecksum()) &&
-                            !f
-                                .getChecksum()
-                                .equals(
-                                    savedFileEntryMap
-                                        .get(f.getPath())
-                                        .getChecksum()
-                                )
-                    )
+                    .filter(f -> {
+                        String saved = savedFileEntryMap
+                            .get(f.getPath())
+                            .getChecksum();
+                        // Empty after resetChecksum: the file is generated again.
+                        return (
+                            !"".equals(saved) && !saved.equals(f.getChecksum())
+                        );
+                    })
                     .filter(f ->
                         !generatorIgnore.shouldExcludeFile(
                             new File(targetDirectory, f.getPath()).toPath()
@@ -461,11 +459,6 @@ public class ModelGenerator<M> {
                                 .get(f.getPath())
                                 .getChecksum()
                                 .equals(f.getChecksum()))
-                )
-                .filter(f ->
-                    !checksumIgnore.shouldExcludeFile(
-                        new File(targetDirectory, f.getPath()).toPath()
-                    )
                 )
                 .filter(f ->
                     !generatorIgnore.shouldExcludeFile(
