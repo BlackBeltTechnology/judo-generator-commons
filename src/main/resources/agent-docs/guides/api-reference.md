@@ -200,8 +200,7 @@ Template loader with override support.
 
 ```java
 public static ChainedURLTemplateLoader createFromURIs(
-    List<URI> uris,
-    String prefix
+    Collection<URI> uris
 )
 ```
 
@@ -209,14 +208,14 @@ Creates loader chain from URIs.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| uris | List<URI> | URIs to search (first has highest priority) |
-| prefix | String | Template path prefix |
+| uris | Collection<URI> | URIs to search (last has highest priority) |
 
 **Returns:** Configured loader chain
 
 **Override behavior:**
 - Template `foo.hbs` can be overridden by `foo.override.hbs`
-- First URI with matching template wins
+- Last URI with matching template wins
+- Inside `X.override.hbs`, `{{> X.hbs }}` includes the original. Everywhere else, including inside the original itself, the same name means the override. Write the name literally: a computed name (`{{> (helper) }}`) is not recognized as the original.
 
 ---
 

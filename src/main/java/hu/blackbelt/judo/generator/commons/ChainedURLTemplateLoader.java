@@ -20,6 +20,7 @@ package hu.blackbelt.judo.generator.commons;
  * #L%
  */
 
+import com.github.jknack.handlebars.io.ForwardingTemplateSource;
 import com.github.jknack.handlebars.io.TemplateSource;
 import com.github.jknack.handlebars.io.URLTemplateLoader;
 import lombok.extern.slf4j.Slf4j;
@@ -28,28 +29,31 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
-import java.net.URISyntaxException;
 import java.net.URL;
+import java.nio.charset.Charset;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Stack;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * A spacial URLTemplateLoader for Handlebars.
  * It supports parent URLTemoplateLoader, means the template loaders can be chained and the loading mechanism will walk
  * while the template is not found.
  * There is an extra override mechanism which helps the template decorator pattern. When a template placed with `override.hbs`
- * instead of `.hbs` extension, the `.override.hbs` version will be used and the original .hbs can be included inside of it.
+ * instead of `.hbs` extension, the `.override.hbs` version will be used and the original .hbs can be included inside of it
+ * by its own name, for example <code>{{> part/field.hbs }}</code> in <code>part/field.override.hbs</code>.
  */
 @Slf4j
 public class ChainedURLTemplateLoader extends URLTemplateLoader implements URLResolver {
+    private static final String ORIGINAL_PREFIX = "__original__/";
+
     final URI root;
     final ChainedURLTemplateLoader parent;
     final String contextPath;
-    final Map<String, Stack<String>> pathOrder;
-
+    private final Map<String, Boolean> overrides = new ConcurrentHashMap<>();
 
     public static ChainedURLTemplateLoader createFromURIs(Collection<URI> uris) {
         ChainedURLTemplateLoader clientGeneratorTemplateLoader = null;
@@ -72,11 +76,6 @@ public class ChainedURLTemplateLoader extends URLTemplateLoader implements URLRe
         this.root = root;
         this.parent = parent;
         this.contextPath = contextPath;
-        if (parent == null) {
-            pathOrder = new ConcurrentHashMap<>();
-        } else {
-            pathOrder = null;
-        }
         setPrefix(prefix);
         setSuffix(suffix);
     }
@@ -132,53 +131,72 @@ public class ChainedURLTemplateLoader extends URLTemplateLoader implements URLRe
         return !Objects.equals(original, "") ? original : DEFAULT_SUFFIX;
     }
 
-    public Map<String, Stack<String>> getPathOrder() {
-        if (parent != null) {
-            return parent.getPathOrder();
-        } else {
-            return pathOrder;
-        }
-    }
-
+    /**
+     * Returns the override of the template when there is one, otherwise the template itself. The original is returned
+     * only for a reference made inside its own override, see {@link OverrideTemplateSource}. The answer depends only
+     * on the location, so it is the same for every call and on every thread.
+     */
     @Override
     public TemplateSource sourceAt(final String location) throws IOException {
         log.debug("sourceAt: " + root + " - " + location);
+        if (location.startsWith(ORIGINAL_PREFIX)) {
+            String original = location.substring(ORIGINAL_PREFIX.length());
+            return sourceAtInternal(original, original);
+        }
+
         String loc = location;
         if (location.startsWith(contextPath + "/")) {
             loc = location.substring(contextPath.length() + 1);
         }
 
-        if (getPathOrder().get(loc) == null) {
-            getPathOrder().put(loc, new Stack<>());
+        String overrideSuffix = getOverriddenLocationRelativePath(getSuffix());
+        if (loc.endsWith(overrideSuffix)) {
+            String original = loc.substring(0, loc.length() - overrideSuffix.length()) + getSuffix();
+            return new OverrideTemplateSource(sourceAtInternal(loc, location), original, contextPath);
         }
-        Stack<String> stack = getPathOrder().get(loc);
-
-        String overrideRelativePath = getOverriddenLocationRelativePath(loc);
-        String overrideFullPath = root.toString() + "/" + overrideRelativePath;
-
-        // Need to make sure:
-        // - prevent infinite loops for normal flows where override falls back internally to original template
-        // - devs can explicitly load overrides, e.g. recurse with override
-        if (!loc.equals(overrideRelativePath) && loc.endsWith(getSuffix()) && getPathOrder().size() > 0 &&
-                !stack.contains(overrideFullPath)) {
-            try {
-                URL overrideFullPathUrl = new URI(overrideFullPath).normalize().toURL();
-                stack.push(overrideFullPath);
-                try (InputStream is = overrideFullPathUrl.openStream()) {
-                    if (is != null && is.available() > 0) {
-                        return sourceAtInternal(overrideRelativePath, location);
-                    }
-                    return sourceAtInternal(loc, location);
-                } catch (Exception e) {
-                    return sourceAtInternal(loc, location);
-                }
-            } catch (URISyntaxException e) {
-                return sourceAtInternal(loc, location);
-            }
+        if (loc.endsWith(getSuffix()) && hasOverride(loc)) {
+            return new OverrideTemplateSource(
+                    sourceAtInternal(getOverriddenLocationRelativePath(loc), location), loc, contextPath);
         }
-        stack.push(loc);
-
         return sourceAtInternal(loc, location);
+    }
+
+    private boolean hasOverride(final String loc) {
+        // Partials are looked up at every rendering, so the answer is kept.
+        return overrides.computeIfAbsent(loc, l -> {
+            try {
+                URL url = new URI(root + "/" + getOverriddenLocationRelativePath(l)).normalize().toURL();
+                try (InputStream is = url.openStream()) {
+                    return is != null && is.available() > 0;
+                }
+            } catch (Exception e) {
+                return false;
+            }
+        });
+    }
+
+    /**
+     * Source of an <code>.override.hbs</code> template. Including the overridden template by its name means the original
+     * here, while it means the override everywhere else. Handlebars does not tell the loader which template a partial is
+     * included from, so these references are marked in the content.
+     */
+    private static class OverrideTemplateSource extends ForwardingTemplateSource {
+        private final Pattern originalReference;
+
+        OverrideTemplateSource(final TemplateSource source, final String original, final String contextPath) {
+            super(source);
+            // {{> name }}, {{#> name }} and its closing {{/name}}, with optional ~ and quotes
+            originalReference = Pattern.compile("(\\{\\{~?\\s*(?:#?\\s*>|/)\\s*[\"'\\[]?)(?:"
+                    + Pattern.quote(contextPath + "/") + ")?("
+                    + Pattern.quote(original.startsWith("/") ? original.substring(1) : original)
+                    + ")(?=[\\s\"'\\]}~])");
+        }
+
+        @Override
+        public String content(final Charset charset) throws IOException {
+            return originalReference.matcher(super.content(charset))
+                    .replaceAll("$1" + Matcher.quoteReplacement(ORIGINAL_PREFIX) + "$2");
+        }
     }
 
     public TemplateSource sourceAtInternal(final String loc, final String originalLoc) throws IOException {

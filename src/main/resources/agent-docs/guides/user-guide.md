@@ -217,13 +217,14 @@ Override templates without modifying originals:
    override/templates/Entity.java.override.hbs
    ```
 
-2. Configure loader chain (override first):
+2. Configure loader chain (override last):
    ```java
    ChainedURLTemplateLoader.createFromURIs(
-       Arrays.asList(overrideUri, baseUri),
-       "templates"
+       Arrays.asList(baseUri, overrideUri)
    );
    ```
+
+Inside `X.override.hbs`, `{{> X.hbs }}` includes the original. Everywhere else, including inside the original itself, the same name means the override. Write the name literally: a computed name (`{{> (helper) }}`) is not recognized as the original.
 
 ## Whitespace-Tolerant Comparison
 
