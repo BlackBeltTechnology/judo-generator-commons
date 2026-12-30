@@ -29,6 +29,17 @@ The template system consists of several collaborating components:
 - **WHEN** the template `templates/Actor.java` is requested
 - **THEN** the content from `Actor.java.override.hbs` in the child loader is returned
 
+#### Scenario: Override applies to every load
+- **GIVEN** an override `part/field.override.hbs` and a template that includes `{{> part/field.hbs }}` in a loop
+- **WHEN** the template is rendered, more than once or on several threads
+- **THEN** every occurrence uses the override
+
+#### Scenario: Override includes the original
+- **GIVEN** `part/field.override.hbs` contains `{{> part/field.hbs }}`
+- **WHEN** `part/field.hbs` is loaded
+- **THEN** the reference inside the override returns the original
+- **AND** a reference to the same name from any other template, including the original, returns the override
+
 #### Scenario: Fallback to parent template
 - **GIVEN** a parent loader with `templates/Model.java.hbs` and a child loader without any override
 - **WHEN** the template `templates/Model.java` is requested
@@ -41,7 +52,7 @@ The template system consists of several collaborating components:
 #### Scenario: Chain creation from URIs
 - **GIVEN** a list of two URIs pointing to template directories
 - **WHEN** `ChainedURLTemplateLoader.createFromURIs(uris)` is called
-- **THEN** a chained loader is returned where the first URI is the child (highest priority) and the second is the parent
+- **THEN** a chained loader is returned where the last URI is the child (highest priority) and the first is the parent
 
 ### Requirement: Evaluate SpringEL expressions
 
