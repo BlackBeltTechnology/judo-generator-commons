@@ -367,17 +367,15 @@ public class ModelGenerator<M> {
                             new File(targetDirectory, f.getPath()).toPath()
                         )
                     )
-                    .filter(
-                        f ->
-                            !"".equals(f.getChecksum()) &&
-                            !f
-                                .getChecksum()
-                                .equals(
-                                    savedFileEntryMap
-                                        .get(f.getPath())
-                                        .getChecksum()
-                                )
-                    )
+                    .filter(f -> {
+                        String saved = savedFileEntryMap
+                            .get(f.getPath())
+                            .getChecksum();
+                        // Empty after resetChecksum: the file is generated again.
+                        return (
+                            !"".equals(saved) && !saved.equals(f.getChecksum())
+                        );
+                    })
                     .filter(f ->
                         !generatorIgnore.shouldExcludeFile(
                             new File(targetDirectory, f.getPath()).toPath()
@@ -463,11 +461,6 @@ public class ModelGenerator<M> {
                                 .equals(f.getChecksum()))
                 )
                 .filter(f ->
-                    !checksumIgnore.shouldExcludeFile(
-                        new File(targetDirectory, f.getPath()).toPath()
-                    )
-                )
-                .filter(f ->
                     !generatorIgnore.shouldExcludeFile(
                         new File(targetDirectory, f.getPath()).toPath()
                     )
@@ -479,6 +472,32 @@ public class ModelGenerator<M> {
                         (a1, a2) -> a1
                     )
                 );
+
+        // After resetChecksum manual changes cannot be recognised, so at least tell which files lose their content
+        List<String> overwrittenAfterReset = haveToGenerate
+            .values()
+            .stream()
+            .filter(f ->
+                filesystemFileEntryMap.containsKey(f.getPath()) &&
+                savedFileEntryMap.containsKey(f.getPath()) &&
+                "".equals(savedFileEntryMap.get(f.getPath()).getChecksum()) &&
+                !f
+                    .getChecksum()
+                    .equals(
+                        filesystemFileEntryMap.get(f.getPath()).getChecksum()
+                    )
+            )
+            .map(GeneratorFileEntry::getPath)
+            .sorted()
+            .collect(Collectors.toList());
+        if (!overwrittenAfterReset.isEmpty()) {
+            log.warn(
+                "Checksums were reset, {} file(s) in {} differ from the generated content and are written again. Formatting and manual changes in them are lost:\n\t{}",
+                overwrittenAfterReset.size(),
+                targetDirectory,
+                String.join("\n\t", overwrittenAfterReset)
+            );
+        }
 
         // Exclude files that passed normalized comparison from generation
         generatedFilesFilteredWithCondition

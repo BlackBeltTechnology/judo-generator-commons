@@ -55,7 +55,8 @@ Each line contains: `relative-path,md5-checksum`
 
 ## Checksum Ignore
 
-The `.generator-checksum-ignore` file allows overwriting modified files:
+The `.generator-checksum-ignore` file allows overwriting modified files. A manual change causes no error, but any later
+generation can overwrite it. A missing file is written again. To keep a manual change, use `.generator-ignore`:
 
 ```
 # Allow overwriting these patterns
@@ -132,7 +133,8 @@ Update checksums to match current filesystem without regenerating:
 ModelGenerator.recalculateChecksumToDirectory(param);
 ```
 
-Useful after manual edits you want to "accept".
+Useful after a formatter or tool changed generated files. It does not keep manual edits: the next generation overwrites
+them.
 
 ### Clean Generated Files
 
@@ -146,23 +148,18 @@ ModelGenerator.cleanGeneratedFromChecksum(param);
 
 ### Accepting Manual Changes
 
-After intentionally editing a generated file:
+To keep an intentionally edited generated file, add it to `.generator-ignore`:
 
-1. **Option A:** Add to `.generator-checksum-ignore`
-   ```
-   src/main/java/CustomizedFile.java
-   ```
+```
+src/main/java/CustomizedFile.java
+```
 
-2. **Option B:** Recalculate checksums
-   ```java
-   ModelGenerator.recalculateChecksumToDirectory(param);
-   ```
+The other ways only remove the error, a later generation overwrites the edit:
 
-3. **Option C:** Reset and regenerate
-   ```java
-   ModelGenerator.resetChecksums(param);
-   ModelGenerator.generateToDirectory(param);
-   ```
+- `.generator-checksum-ignore`: no error for the matching files
+- Recalculate checksums (`checksum` goal): the edited file becomes the recorded state
+- Reset checksums (`resetChecksum` goal): the next generation writes all files again; a warning lists those that had
+  different content
 
 ### Handling Formatter Changes
 
@@ -182,9 +179,8 @@ This allows checksum validation to pass despite whitespace differences.
 - Solutions:
   - Revert: `git checkout -- path/to/file`
   - Delete: `rm path/to/file`
-  - Ignore: Add to `.generator-checksum-ignore`
-  - Accept: Run `recalculateChecksumToDirectory()`
-  - Reset: Run `resetChecksums()`
+  - Keep the edit: Add to `.generator-ignore`
+  - Give up the edit: Add to `.generator-checksum-ignore`, or run the `checksum` or `resetChecksum` goal
 
 **Issue:** Checksum mismatch after formatting
 - Configure `fileNormalizers` in generator model

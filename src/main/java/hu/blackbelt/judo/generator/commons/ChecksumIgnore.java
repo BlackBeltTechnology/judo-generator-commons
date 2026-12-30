@@ -34,7 +34,9 @@ import java.util.List;
 import java.util.concurrent.ExecutionException;
 
 /**
- * It represents the checksum ignore. This is used to ignore checksum errors for defined patterns.
+ * It represents the checksum ignore. This is used to ignore checksum errors for defined patterns. A matching file is
+ * still generated, so a manual change in it can be overwritten by any later generation. To keep a file, use
+ * {@link GeneratorIgnore}.
  */
 @Slf4j
 public class ChecksumIgnore {
