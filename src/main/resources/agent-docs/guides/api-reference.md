@@ -84,13 +84,13 @@ Updates checksums to match current filesystem without regenerating.
 
 ---
 
-#### cleanGeneratedFromChecksum
+#### cleanGeneratedFromChecksumInDirectory
 
 ```java
-public static void cleanGeneratedFromChecksum(GeneratorParameter generatorParameter)
+public static <T> void cleanGeneratedFromChecksumInDirectory(GeneratorParameter<T> parameter, Collection<T> discriminators)
 ```
 
-Removes all files tracked in the checksum index.
+Deletes the generated files that nobody changed. Changed files are kept and listed in a warning, files in `.generator-ignore` are kept too. After `resetChecksumsInDirectory` it is unknown whether a file was changed, so nothing is deleted. `cleanGeneratedFromChecksum(parameter)` does the same for the common target directory only.
 
 **Use case:** Clean generated files before fresh generation.
 

@@ -1566,10 +1566,10 @@ public static void recalculateChecksumToDirectory(
     Collection<GeneratedFile> generatedFiles
 )
 
-// Clean files based on checksums
-public static void cleanGeneratedFromChecksum(
-    File targetDirectory,
-    Collection<?> discriminators
+// Delete unchanged generated files, keep changed ones
+public static <T> void cleanGeneratedFromChecksumInDirectory(
+    GeneratorParameter<T> parameter,
+    Collection<T> discriminators
 )
 
 // Get generated files as ZIP
