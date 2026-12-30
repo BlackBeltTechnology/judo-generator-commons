@@ -45,7 +45,7 @@ flowchart TD
     MG[ModelGenerator<br/>Central orchestrator]
     MGC[ModelGeneratorContext<br/>State & configuration]
     GM[GeneratorModel<br/>Template collection]
-    TE[TemplateEvaluator<br/>Expression evaluation]
+    TE[TemplateEvaulator<br/>Expression evaluation]
     GT[GeneratorTemplate<br/>Single template config]
 
     MG --> MGC
@@ -60,7 +60,7 @@ flowchart TD
 
 **GeneratorModel** - Template collection: YAML deserialization, override mechanism, global config
 
-**TemplateEvaluator** - Expression evaluation: factory, path, and condition expressions
+**TemplateEvaulator** - Expression evaluation: factory, path, and condition expressions
 
 **GeneratorTemplate** - Single template config: pathExpression, factoryExpression, conditionExpression, templateContext, actorTypeBased, permissions
 
@@ -84,7 +84,7 @@ flowchart TD
    - `createGeneratorContext()` - builds context with helpers
    - `generatorModelBuilder()` - YAML-based model factory
 
-5. **Value Object Pattern**: Immutable data carriers
+5. **Data carriers**: Lombok builders with getters and setters
    - `GeneratedFile`, `GeneratorFileEntry`
 
 ## Generation Workflow
@@ -146,10 +146,10 @@ flowchart TD
     GT --> SEC[StandardEvaluationContext]
     SEC --> H[Register helper methods]
     SEC --> V[Set variables: self, model, actorType]
-    GT --> HT{templateName?}
-    HT -->|null| IT[Inline template]
-    HT -->|path| NT[Load from URL]
-    GT --> TE[TemplateEvaluator instantiation]
+    GT --> HT{inline template set?}
+    HT -->|yes| IT[Inline template]
+    HT -->|no| NT[Load templateName from URL]
+    GT --> TE[TemplateEvaulator instantiation]
 ```
 
 ---
@@ -169,45 +169,8 @@ flowchart LR
 
 ## Key Files Reference
 
-### Core Generation (`src/main/java/hu/blackbelt/judo/generator/commons/`)
-
-| File | Lines | Purpose | Key Methods |
-|------|-------|---------|-------------|
-| `ModelGenerator.java` | 1-450 | Central orchestrator | `generateToDirectory()`, `writeDirectory()`, `resetChecksums()` |
-| `ModelGeneratorContext.java` | 1-95 | State container | `createHandlebars()`, `createSpringEvaluationContext()` |
-| `GeneratorModel.java` | 1-70 | Template collection | `loadYamlURL()`, `overrideTemplates()` |
-| `GeneratorTemplate.java` | 1-110 | Single template config | `evalToContextBuilder()` |
-| `TemplateEvaulator.java` | 1-65 | Expression evaluator | `getFactoryExpressionResultOrValue()` |
-| `GeneratorParameter.java` | 1-40 | Configuration builder | Builder pattern fields |
-
-### Template System
-
-| File | Lines | Purpose |
-|------|-------|---------|
-| `ChainedURLTemplateLoader.java` | 1-210 | Template loading with override | 
-| `TemplateHelperFinder.java` | 1-80 | Helper class discovery via annotations |
-| `StaticMethodValueResolver.java` | 1-85 | Base for helper classes |
-| `ThreadLocalContextHolder.java` | 1-45 | Context access for helpers |
-| `TemplateSpringELExpression.java` | 1-35 | Expression POJO |
-
-### Utilities
-
-| File | Lines | Purpose |
-|------|-------|---------|
-| `ChecksumUtil.java` | 1-55 | MD5 hash calculation |
-| `GeneratorIgnore.java` | 1-110 | GLOB-based file exclusion |
-| `ChecksumIgnore.java` | 1-110 | Checksum validation override |
-| `GitIgnoreSynchronizer.java` | 1-130 | Maintains .gitignore with markers |
-| `UriHelper.java` | 1-55 | URI manipulation utilities |
-| `StringHelper.java` | 1-80 | String transformation helpers |
-
-### Data Models
-
-| File | Purpose |
-|------|---------|
-| `GeneratedFile.java` | Single generated file (path, content, permissions) |
-| `GeneratorFileEntry.java` | Persisted entry (path, checksum) |
-| `GeneratorResult.java` | Generation result container |
+Every class and test has one row in `src/main/java/hu/blackbelt/judo/generator/commons/AGENTS.md` or
+`src/test/java/hu/blackbelt/judo/generator/commons/AGENTS.md`; read the row before you open or change the file.
 
 ### Annotations (`annotations/`)
 
@@ -320,11 +283,6 @@ override/templates/actor.override.hbs → Override (used if exists)
 # Global permissions (optional)
 permission: rwxr-xr-x
 
-# Global template context (optional)
-templateContext:
-  - name: globalVar
-    expression: "#someExpression"
-
 templates:
   - name: templateId
     pathExpression: "#actorType.name + '/Actor.java'"
@@ -344,10 +302,10 @@ templates:
 
 | Property | Type | Required | Description |
 |----------|------|----------|-------------|
-| `name` | String | Yes | Unique template identifier (for overrides) |
+| `name` | String | No | Template identifier for overrides; an override without `name` is matched by `templateName` |
 | `pathExpression` | SpringEL | Yes | Evaluates to output file path |
-| `templateName` | String | No | Handlebars template path (null for inline) |
-| `actorTypeBased` | Boolean | No | Iterate over actor types (default: false) |
+| `templateName` | String | No | Handlebars template path; not used when inline text is set in `template` |
+| `actorTypeBased` | Boolean | No | Iterate over actor types (default: true) |
 | `factoryExpression` | SpringEL | No | Returns collection to iterate |
 | `conditionExpression` | SpringEL | No | Boolean; skip if false |
 | `templateContext` | List | No | Extra variables for template |
@@ -388,24 +346,14 @@ templates:
 
 **File**: `.generator-ignore` (at root or subdirectories)
 
-**Format**: GLOB patterns (same as .gitignore)
+**Format**: Java NIO `glob:` patterns, one per line, relative to the directory of the ignore file.
+Unlike `.gitignore`: no `#` comments, no `!` exceptions; `*.php` matches only in that directory and `**/*.php` only below it.
 
 **Examples**:
 ```
-# Ignore specific file
 src/main/CustomFile.java
-
-# Ignore pattern
 **/*.php
-*.log
-
-# Ignore directory
-target/
 docs/**
-
-# Exception pattern
-generated/*
-!generated/important.txt
 ```
 
 **Implementation** (`GeneratorIgnore.java`):
@@ -416,8 +364,8 @@ generated/*
 
 **Behavior**:
 - File still in index (.generated-files)
-- Checksum checks still performed
-- File writing skipped
+- Checksum check skipped
+- File neither written nor deleted as stale
 
 ### 2. Checksum Validation
 
@@ -436,19 +384,19 @@ generated/*
 3. Compare:
    - Match → File unchanged, may skip write
    - Mismatch → File manually modified
-     - If in .generator-checksum-ignore → Write anyway
+     - If in .generator-checksum-ignore or .generator-ignore → No error, file not written
      - Else → Error: "Generated file modified"
 4. Write new checksums to .generated-files
 ```
 
 **Checksum Ignore** (`.generator-checksum-ignore`):
-- Same GLOB format as .generator-ignore
-- Allows overwriting manually modified files
+- Same glob format as .generator-ignore
+- Skips the checksum check; a matching file is never written, not even when it is missing
 - Use case: Intentional manual edits
 
 **Implementation** (`ChecksumUtil.java`):
 - MD5 hash via MessageDigest
-- Streaming calculation with DigestInputStream
+- Streaming calculation with DigestOutputStream
 - Zero-padded 32-character hex string
 
 ### 3. Permission Management
@@ -502,11 +450,15 @@ fileNormalizers:
 | `rust` | .rs | Remove use statements, collapse whitespace |
 | `go` | .go | Remove imports, collapse whitespace |
 | `python` | .py | Remove imports, collapse whitespace |
+| `xml` | .xml | Remove comments and XML declaration, collapse whitespace |
+| `html` | .html, .htm | Remove comments, collapse whitespace |
+| `css` | .css | Remove comments, collapse whitespace |
+| `json` | .json | Remove trailing commas, newlines and whitespace around structural characters |
 
 **Normalization Order**:
 1. Line endings: CRLF → LF (always)
-2. Boolean flags: tabs → double spaces → newlines
-3. Custom regex patterns (in configured order)
+2. Custom regex patterns (in configured order)
+3. Boolean flags: tabs → double spaces → newlines
 
 **Workflow**:
 ```
@@ -580,14 +532,6 @@ pathExpression: "#upperCase(#actorType.name) + '.java'"
 - Root object varies (self, model, actorType)
 
 ## Testing Strategy
-
-### Test Files
-
-| File | Tests | Coverage |
-|------|-------|----------|
-| `ModelGeneratorTest.java` | 9 tests | File writing, checksums, ignore, gitignore |
-| `GeneratorIgnoreTest.java` | 6 tests | GLOB pattern matching, hierarchy |
-| `ChecksumIgnoreTest.java` | 6 tests | Checksum ignore patterns |
 
 ### Testing Patterns
 
@@ -950,14 +894,14 @@ public class MyHelper extends StaticMethodValueResolver {
 - Revert changes: `git checkout -- file.java`
 - Delete file: `rm file.java`
 - Add to ignore: `.generator-ignore` or `.generator-checksum-ignore`
-- Reset checksums: `ModelGenerator.resetChecksums()`
+- Accept the files on disk: `ModelGenerator.recalculateChecksumToDirectory()`; the next generation can then overwrite them
 
 #### 3. Template Override Not Applied
 
 **Symptom**: Original template used instead of override
 
 **Causes**:
-- Wrong file name (must end with `.override.hbs`)
+- Wrong file name (must be `.override.hbs`, or the same name in a later URI)
 - Wrong directory structure
 - Loader chain order incorrect
 
@@ -965,7 +909,7 @@ public class MyHelper extends StaticMethodValueResolver {
 ```
 base/templates/Actor.java.hbs           → Original
 override/templates/Actor.java.override.hbs → Override (CORRECT)
-override/templates/Actor.java.hbs       → Wrong (won't override)
+override/templates/Actor.java.hbs       → Also overrides when its URI comes later
 ```
 
 #### 4. Expression Evaluation Fails
@@ -1118,7 +1062,7 @@ conditionExpression: "#actorType.hasChanges()"
 | File | Purpose |
 |------|---------|
 | `.generator-ignore` | Exclude files from generation |
-| `.generator-checksum-ignore` | Allow overwriting modified files |
+| `.generator-checksum-ignore` | Skip the checksum check; matching files are not written |
 | `.generated-files` | Checksum index for common files |
 | `.generated-files-[actor]` | Checksum index for actor files |
 | `.gitignore` | Git ignore with JUDO block |
@@ -1128,7 +1072,7 @@ conditionExpression: "#actorType.hasChanges()"
 | Class | Method | Purpose |
 |-------|--------|---------|
 | `ModelGenerator` | `generateToDirectory()` | Main entry point |
-| `ModelGenerator` | `resetChecksums()` | Clear validation |
+| `ModelGenerator` | `resetChecksums()` | No effect: creates the reset actions but does not run them |
 | `ModelGenerator` | `recalculateChecksumToDirectory()` | Refresh checksums |
 | `GeneratorParameter.Builder` | `build()` | Configure generation |
 | `TemplateHelperFinder` | `collectHelpers()` | Find helper classes |
