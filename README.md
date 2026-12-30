@@ -506,7 +506,7 @@ flowchart TD
     CompareHash -->|Yes| MatchOK[OK - No changes]
     CompareHash -->|No| CheckCsumIgnore{In .generator-checksum-ignore?}
     
-    CheckCsumIgnore -->|Yes| IgnoreOK[OK - Intentionally modified]
+    CheckCsumIgnore -->|Yes| IgnoreOK[OK - May be overwritten]
     CheckCsumIgnore -->|No| CheckGenIgnore{In .generator-ignore?}
     
     CheckGenIgnore -->|Yes| GenIgnoreOK[OK - Excluded from generation]
@@ -1148,7 +1148,11 @@ src/*.init              # .init files directly in src
 
 ### Checksum Ignore
 
-For cases where you want to **allow overwriting** manually modified files, use `.generator-checksum-ignore`:
+For cases where you want to **allow overwriting** manually modified files, use `.generator-checksum-ignore`. A manual
+change in a matching file causes no error. The file stays a generated file: it is written when it is missing, and
+overwritten when its generated content differs from the checksum in the index. **Do not use it to keep a manual change:**
+the `checksum` goal of the generator plugins records the changed file in the index, so the next generation overwrites it,
+even when the generated content is the same. Use `.generator-ignore` for that.
 
 ```
 # Allow overwriting these files even if manually modified
