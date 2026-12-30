@@ -1150,7 +1150,9 @@ src/*.init              # .init files directly in src
 
 For cases where you want to **allow overwriting** manually modified files, use `.generator-checksum-ignore`. A manual
 change in a matching file causes no error. The file stays a generated file: it is written when it is missing, and
-overwritten when its generated content differs from the last recorded one. Until then the manual change stays.
+overwritten when its generated content differs from the checksum in the index. **Do not use it to keep a manual change:**
+the `checksum` goal of the generator plugins records the changed file in the index, so the next generation overwrites it,
+even when the generated content is the same. Use `.generator-ignore` for that.
 
 ```
 # Allow overwriting these files even if manually modified
@@ -1163,7 +1165,7 @@ The difference:
 | File | `.generator-ignore` | `.generator-checksum-ignore` |
 |---|---|---|
 | **Purpose** | Prevent file from being generated | Allow overwriting modified file |
-| **Generation** | File is NOT written | File IS written when the generated content changes (overwrites manual changes) |
+| **Generation** | File is NOT written | File IS written (overwrites manual changes) |
 | **Use Case** | Permanent manual modifications | Temporary manual modifications that should be overwritten |
 
 ## File Permissions

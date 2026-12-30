@@ -174,6 +174,27 @@ public class ModelGeneratorTest {
     }
 
     @Test
+    void testChecksumIgnoredFileIsOverwrittenAfterTheGoalsOfABuild() throws IOException {
+        // the project templates run generate, resetChecksum and checksum in each build
+        build(generatedFileCollecton);
+        writeFile(tmpTargetDir.toFile(), ChecksumIgnore.GENERATOR_IGNORE_FILE, ImmutableList.of("level1/file1"));
+        Path file1 = absolutePathFor("level1", "file1");
+        Files.write(file1, "level1/file1Modified".getBytes(StandardCharsets.UTF_8));
+
+        build(generatedFileCollecton);
+        assertEquals("level1/file1Modified", contentOf(file1));
+
+        build(generatedFileCollecton);
+        assertEquals("level1/file1", contentOf(file1));
+    }
+
+    private void build(Collection<GeneratedFile> files) {
+        write(files);
+        ModelGenerator.resetGeneratedFilesChecksum(tmpTargetDir.toFile(), ModelGenerator.GENERATED_FILES);
+        ModelGenerator.recalculateChecksumToDirectory(tmpTargetDir.toFile(), ModelGenerator.GENERATED_FILES);
+    }
+
+    @Test
     void testMissingChecksumIgnoredFileIsWritten() throws IOException {
         writeFile(tmpTargetDir.toFile(), ChecksumIgnore.GENERATOR_IGNORE_FILE, ImmutableList.of("level1/file1"));
         Path file1 = absolutePathFor("level1", "file1");

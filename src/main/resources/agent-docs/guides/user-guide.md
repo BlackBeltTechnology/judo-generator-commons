@@ -189,7 +189,7 @@ config/*.properties
 Create `.generator-checksum-ignore` to allow regenerating modified files:
 
 ```
-# No error for manual changes, overwritten when the generated content changes
+# No error for manual changes, any later generation can overwrite them
 generated/config/*.xml
 ```
 
@@ -256,8 +256,8 @@ path/to/file.java
 
 Options:
 1. Revert file: `git checkout -- path/to/file.java`
-2. Add to ignore: `.generator-checksum-ignore`
-3. Reset checksums: `ModelGenerator.resetChecksums(param)`
+2. Keep the edit: add the file to `.generator-ignore`
+3. Give up the edit: add the file to `.generator-checksum-ignore`, or run the `resetChecksum` goal
 
 ### Template not found
 

@@ -35,7 +35,7 @@ import java.util.concurrent.ExecutionException;
 
 /**
  * It represents the checksum ignore. This is used to ignore checksum errors for defined patterns. A matching file is
- * still generated: a manual change is lost as soon as the generated content changes. To keep a file, use
+ * still generated, so a manual change in it can be overwritten by any later generation. To keep a file, use
  * {@link GeneratorIgnore}.
  */
 @Slf4j

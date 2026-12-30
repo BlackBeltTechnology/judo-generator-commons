@@ -436,8 +436,8 @@ generated/*
 3. Compare:
    - Match → File unchanged, may skip write
    - Mismatch → File manually modified
-     - If in .generator-checksum-ignore → No error, written when the generated content changed
-     - If the saved checksum is empty (after a reset) → No error, written again
+     - If in .generator-checksum-ignore → No error, written when generated checksum differs from the saved one
+     - If the saved checksum is empty (after a reset) → No error, written again, overwritten files are logged as a warning
      - Else → Error: "Generated file modified"
 4. Write new checksums to .generated-files
 ```
@@ -951,7 +951,7 @@ public class MyHelper extends StaticMethodValueResolver {
 - Revert changes: `git checkout -- file.java`
 - Delete file: `rm file.java`
 - Add to ignore: `.generator-ignore` or `.generator-checksum-ignore`
-- Reset checksums: `ModelGenerator.resetChecksums()`
+- Reset checksums: `ModelGenerator.resetChecksumsInDirectory()`; the next generation overwrites all manual changes
 
 #### 3. Template Override Not Applied
 
