@@ -196,8 +196,9 @@ class ChainedURLTemplateLoaderTest {
         for (String end : List.of("", "/")) {
             handlebars = handlebars(URI.create("jar:" + jar.toUri() + "!/base" + end),
                     URI.create("jar:" + jar.toUri() + "!/custom" + end));
-            assertEquals("custom original", render("part/field.hbs"));
-            assertEquals("custom original", render("part/field.hbs"));
+            for (String name : List.of("part/field.hbs", "part/field.hbs", "/part/field.hbs", "./part/field.hbs")) {
+                assertEquals("custom original", render(name), name);
+            }
         }
     }
 }

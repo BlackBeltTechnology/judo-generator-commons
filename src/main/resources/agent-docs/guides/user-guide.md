@@ -224,7 +224,7 @@ Override templates without modifying originals:
    );
    ```
 
-Inside `X.override.hbs`, `{{> X.hbs }}` includes the original. Everywhere else, including inside the original itself, the same name means the override.
+Inside `X.override.hbs`, `{{> X.hbs }}` includes the original. Everywhere else, including inside the original itself, the same name means the override. This needs the `Handlebars` of `ModelGeneratorContext.createHandlebars()`, which the generators use.
 
 ## Whitespace-Tolerant Comparison
 

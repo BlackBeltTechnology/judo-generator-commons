@@ -44,6 +44,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * There is an extra override mechanism which helps the template decorator pattern. When a template placed with `override.hbs`
  * instead of `.hbs` extension, the `.override.hbs` version will be used and the original .hbs can be included inside of it
  * by its own name, for example <code>{{> part/field.hbs }}</code> in <code>part/field.override.hbs</code>.
+ * This needs the Handlebars of {@link ModelGeneratorContext#createHandlebars()}, with another one it is an endless loop.
  */
 @Slf4j
 public class ChainedURLTemplateLoader extends URLTemplateLoader implements URLResolver {
@@ -138,7 +139,7 @@ public class ChainedURLTemplateLoader extends URLTemplateLoader implements URLRe
     @Override
     public TemplateSource sourceAt(final String location) throws IOException {
         log.debug("sourceAt: " + root + " - " + location);
-        String loc = withoutContextPath(location);
+        String loc = normalizeName(location);
         if (loc.endsWith(getSuffix()) && hasOverride(loc)) {
             return sourceAtInternal(getOverriddenLocationRelativePath(loc), location);
         }
