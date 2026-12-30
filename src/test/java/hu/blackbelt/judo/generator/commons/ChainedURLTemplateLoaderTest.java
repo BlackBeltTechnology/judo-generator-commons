@@ -21,16 +21,18 @@ package hu.blackbelt.judo.generator.commons;
  */
 
 import com.github.jknack.handlebars.Handlebars;
-import com.github.jknack.handlebars.cache.HighConcurrencyTemplateCache;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -49,13 +51,13 @@ class ChainedURLTemplateLoaderTest {
         write("base/page.hbs", "{{#each names}}{{> part/field.hbs name=this}};{{/each}}");
         Files.createDirectories(dir.resolve("custom"));
 
-        // Same settings as ModelGeneratorContext.createHandlebars()
-        handlebars = new Handlebars()
-                .with(ChainedURLTemplateLoader.createFromURIs(List.of(
-                        dir.resolve("base").toUri(), dir.resolve("custom").toUri())))
-                .with(new HighConcurrencyTemplateCache());
-        handlebars.setInfiniteLoops(true);
-        handlebars.prettyPrint(true);
+        handlebars = handlebars(dir.resolve("base").toUri(), dir.resolve("custom").toUri());
+    }
+
+    private static Handlebars handlebars(URI... roots) {
+        ChainedURLTemplateLoader loader = ChainedURLTemplateLoader.createFromURIs(List.of(roots));
+        return ModelGeneratorContext.builder().templateLoader(loader).urlResolver(loader)
+                .generatorModel(new GeneratorModel()).build().createHandlebars();
     }
 
     private void write(String path, String content) throws IOException {
@@ -107,7 +109,8 @@ class ChainedURLTemplateLoaderTest {
     @Test
     void originalCanBeIncludedInEveryNotation() throws IOException {
         for (String include : List.of("{{>part/field.hbs}}", "{{~> part/field.hbs ~}}", "{{> \"part/field.hbs\" }}",
-                "{{> 'part/field.hbs' }}", "{{> part/field.hbs name=name }}",
+                "{{> 'part/field.hbs' }}", "{{> ./part/field.hbs }}",
+                "{{> (lower 'PART/FIELD.HBS') }}", "{{=<% %>=}}<%> part/field.hbs %>", "{{> part/field.hbs name=name }}",
                 "{{#> part/field.hbs }}default{{/part/field.hbs}}")) {
             setUp();
             write("custom/part/field.override.hbs", "<" + include + ">");
@@ -152,5 +155,49 @@ class ChainedURLTemplateLoaderTest {
                 throw new IllegalStateException(e);
             }
         }).allMatch("<field(a)>;<field(b)>;<field(c)>;"::equals));
+    }
+    @Test
+    void textThatLooksLikeAnIncludeIsNotChanged() throws IOException {
+        write("custom/part/field.override.hbs", "\\{{> part/field.hbs }}|{{{{raw}}}}{{>part/field.hbs}}{{{{/raw}}}}");
+        handlebars.registerHelper("raw", (context, options) -> options.fn());
+
+        assertEquals("{{> part/field.hbs }}|{{>part/field.hbs}}", render("part/field.hbs"));
+    }
+
+    @Test
+    void indentedIncludeOfTheOriginal() throws IOException {
+        write("base/page.hbs", "begin\n  {{> part/field.hbs }}\nend");
+        write("custom/part/field.override.hbs", "<\n  {{> part/field.hbs }}\n>\n");
+
+        for (int i = 0; i < 2; i++) {
+            assertEquals("begin<field(x)>end", render("page.hbs").replaceAll("\\s", ""));
+        }
+    }
+
+    @Test
+    void nameWithTheSuffixTwiceCanBeOverridden() throws IOException {
+        write("base/a.hbs.hbs", "original");
+        write("custom/a.hbs.override.hbs", "custom {{> a.hbs.hbs }}");
+
+        assertEquals("custom original", render("a.hbs.hbs"));
+    }
+
+    @Test
+    void overrideInJar() throws IOException {
+        Path jar = dir.resolve("templates.jar");
+        try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(jar))) {
+            for (Map.Entry<String, String> e : Map.of("base/part/field.hbs", "original",
+                    "custom/part/field.override.hbs", "custom {{> part/field.hbs }}").entrySet()) {
+                out.putNextEntry(new JarEntry(e.getKey()));
+                out.write(e.getValue().getBytes());
+            }
+        }
+
+        for (String end : List.of("", "/")) {
+            handlebars = handlebars(URI.create("jar:" + jar.toUri() + "!/base" + end),
+                    URI.create("jar:" + jar.toUri() + "!/custom" + end));
+            assertEquals("custom original", render("part/field.hbs"));
+            assertEquals("custom original", render("part/field.hbs"));
+        }
     }
 }

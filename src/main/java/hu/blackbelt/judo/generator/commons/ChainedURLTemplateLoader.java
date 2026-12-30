@@ -20,9 +20,11 @@ package hu.blackbelt.judo.generator.commons;
  * #L%
  */
 
-import com.github.jknack.handlebars.io.ForwardingTemplateSource;
+import com.github.jknack.handlebars.io.TemplateLoader;
 import com.github.jknack.handlebars.io.TemplateSource;
 import com.github.jknack.handlebars.io.URLTemplateLoader;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.Delegate;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.FileNotFoundException;
@@ -30,13 +32,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.net.URL;
-import java.nio.charset.Charset;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * A spacial URLTemplateLoader for Handlebars.
@@ -48,7 +47,7 @@ import java.util.regex.Pattern;
  */
 @Slf4j
 public class ChainedURLTemplateLoader extends URLTemplateLoader implements URLResolver {
-    private static final String ORIGINAL_PREFIX = "__original__/";
+    private static final String OVERRIDE = ".override";
 
     final URI root;
     final ChainedURLTemplateLoader parent;
@@ -122,7 +121,7 @@ public class ChainedURLTemplateLoader extends URLTemplateLoader implements URLRe
     }
 
     private String getOverriddenLocationRelativePath(String loc) {
-        return loc.replace(getSuffix(), ".override" + getSuffix());
+        return loc.substring(0, loc.length() - getSuffix().length()) + OVERRIDE + getSuffix();
     }
 
     @Override
@@ -132,40 +131,53 @@ public class ChainedURLTemplateLoader extends URLTemplateLoader implements URLRe
     }
 
     /**
-     * Returns the override of the template when there is one, otherwise the template itself. The original is returned
-     * only for a reference made inside its own override, see {@link OverrideTemplateSource}. The answer depends only
-     * on the location, so it is the same for every call and on every thread.
+     * Returns the override of the template when there is one, otherwise the template itself. The answer depends only on
+     * the location, so it is the same for every call and on every thread. An override reaches the template it overrides
+     * with the loader of {@link #insideTemplate(String)}.
      */
     @Override
     public TemplateSource sourceAt(final String location) throws IOException {
         log.debug("sourceAt: " + root + " - " + location);
-        if (location.startsWith(ORIGINAL_PREFIX)) {
-            String original = location.substring(ORIGINAL_PREFIX.length());
-            return sourceAtInternal(original, original);
-        }
-
-        String loc = location;
-        if (location.startsWith(contextPath + "/")) {
-            loc = location.substring(contextPath.length() + 1);
-        }
-
-        String overrideSuffix = getOverriddenLocationRelativePath(getSuffix());
-        if (loc.endsWith(overrideSuffix)) {
-            String original = loc.substring(0, loc.length() - overrideSuffix.length()) + getSuffix();
-            return new OverrideTemplateSource(sourceAtInternal(loc, location), original, contextPath);
-        }
+        String loc = withoutContextPath(location);
         if (loc.endsWith(getSuffix()) && hasOverride(loc)) {
-            return new OverrideTemplateSource(
-                    sourceAtInternal(getOverriddenLocationRelativePath(loc), location), loc, contextPath);
+            return sourceAtInternal(getOverriddenLocationRelativePath(loc), location);
         }
         return sourceAtInternal(loc, location);
+    }
+
+    /**
+     * Loader for the partials written in the given template. In <code>X.override.hbs</code> the name
+     * <code>X.hbs</code> means the original, every other name is loaded by this loader.
+     */
+    TemplateLoader insideTemplate(final String filename) {
+        String overrideSuffix = OVERRIDE + getSuffix();
+        if (!filename.endsWith(overrideSuffix)) {
+            return this;
+        }
+        String original = normalizeName(filename.substring(0, filename.length() - overrideSuffix.length()) + getSuffix());
+        return new InsideOverrideTemplateLoader(this, original);
+    }
+
+    private String withoutContextPath(final String location) {
+        return location.startsWith(contextPath + "/") ? location.substring(contextPath.length() + 1) : location;
+    }
+
+    private String normalizeName(final String location) {
+        String name = withoutContextPath(location);
+        while (name.startsWith("/") || name.startsWith("./")) {
+            name = name.substring(name.indexOf('/') + 1);
+        }
+        return name;
     }
 
     private boolean hasOverride(final String loc) {
         // Partials are looked up at every rendering, so the answer is kept.
         return overrides.computeIfAbsent(loc, l -> {
             try {
-                URL url = new URI(root + "/" + getOverriddenLocationRelativePath(l)).normalize().toURL();
+                String base = root.toString();
+                // jar: URIs are not normalized, there a double slash is a different path
+                URL url = new URI((base.endsWith("/") ? base : base + "/") + getOverriddenLocationRelativePath(l))
+                        .normalize().toURL();
                 try (InputStream is = url.openStream()) {
                     return is != null && is.available() > 0;
                 }
@@ -175,27 +187,20 @@ public class ChainedURLTemplateLoader extends URLTemplateLoader implements URLRe
         });
     }
 
-    /**
-     * Source of an <code>.override.hbs</code> template. Including the overridden template by its name means the original
-     * here, while it means the override everywhere else. Handlebars does not tell the loader which template a partial is
-     * included from, so these references are marked in the content.
-     */
-    private static class OverrideTemplateSource extends ForwardingTemplateSource {
-        private final Pattern originalReference;
-
-        OverrideTemplateSource(final TemplateSource source, final String original, final String contextPath) {
-            super(source);
-            // {{> name }}, {{#> name }} and its closing {{/name}}, with optional ~ and quotes
-            originalReference = Pattern.compile("(\\{\\{~?\\s*(?:#?\\s*>|/)\\s*[\"'\\[]?)(?:"
-                    + Pattern.quote(contextPath + "/") + ")?("
-                    + Pattern.quote(original.startsWith("/") ? original.substring(1) : original)
-                    + ")(?=[\\s\"'\\]}~])");
+    @RequiredArgsConstructor
+    private static class InsideOverrideTemplateLoader implements TemplateLoader {
+        private interface Overridden {
+            TemplateSource sourceAt(String location) throws IOException;
         }
 
+        @Delegate(excludes = Overridden.class, types = TemplateLoader.class)
+        private final ChainedURLTemplateLoader loader;
+        private final String original;
+
         @Override
-        public String content(final Charset charset) throws IOException {
-            return originalReference.matcher(super.content(charset))
-                    .replaceAll("$1" + Matcher.quoteReplacement(ORIGINAL_PREFIX) + "$2");
+        public TemplateSource sourceAt(final String location) throws IOException {
+            return loader.normalizeName(location).equals(original)
+                    ? loader.sourceAtInternal(original, location) : loader.sourceAt(location);
         }
     }
 

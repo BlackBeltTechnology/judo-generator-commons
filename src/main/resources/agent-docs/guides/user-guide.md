@@ -224,7 +224,7 @@ Override templates without modifying originals:
    );
    ```
 
-Inside `X.override.hbs`, `{{> X.hbs }}` includes the original. Everywhere else, including inside the original itself, the same name means the override. Write the name literally: a computed name (`{{> (helper) }}`) is not recognized as the original.
+Inside `X.override.hbs`, `{{> X.hbs }}` includes the original. Everywhere else, including inside the original itself, the same name means the override.
 
 ## Whitespace-Tolerant Comparison
 

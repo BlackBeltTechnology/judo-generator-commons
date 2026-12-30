@@ -89,7 +89,7 @@ Features:
 - URL-based resource loading
 - Parent loader fallback
 
-Inside `X.override.hbs`, `{{> X.hbs }}` includes the original. Everywhere else, including inside the original itself, the same name means the override. Write the name literally: a computed name (`{{> (helper) }}`) is not recognized as the original. The original must not include the override through another partial, that is an endless loop.
+Inside `X.override.hbs`, `{{> X.hbs }}` includes the original. Everywhere else, including inside the original itself, the same name means the override. The original must not include the override through another partial, that is an endless loop.
 
 An `.override.hbs` file is only looked up in the last URI of the chain.
 

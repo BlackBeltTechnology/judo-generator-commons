@@ -94,8 +94,8 @@ public class ModelGeneratorContext {
     }
 
     public Handlebars createHandlebars() {
-        Handlebars handlebars = new Handlebars();
-        handlebars.with(templateLoader).with(templateCache);
+        Handlebars handlebars = new OverrideAwareHandlebars(templateLoader);
+        handlebars.with(templateCache);
         handlebars.setStringParams(true);
         handlebars.setCharset(Charsets.UTF_8);
         handlebars.registerHelpers(ConditionalHelpers.class);

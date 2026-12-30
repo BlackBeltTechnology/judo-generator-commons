@@ -215,7 +215,7 @@ Creates loader chain from URIs.
 **Override behavior:**
 - Template `foo.hbs` can be overridden by `foo.override.hbs`
 - Last URI with matching template wins
-- Inside `X.override.hbs`, `{{> X.hbs }}` includes the original. Everywhere else, including inside the original itself, the same name means the override. Write the name literally: a computed name (`{{> (helper) }}`) is not recognized as the original.
+- Inside `X.override.hbs`, `{{> X.hbs }}` includes the original. Everywhere else, including inside the original itself, the same name means the override. This needs the `Handlebars` of `ModelGeneratorContext.createHandlebars()`.
 
 ---
 
