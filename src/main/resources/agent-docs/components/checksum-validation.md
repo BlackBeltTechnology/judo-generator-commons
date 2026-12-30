@@ -138,10 +138,10 @@ them.
 
 ### Clean Generated Files
 
-Remove all files tracked in checksum index:
+Deletes the generated files that nobody changed. Changed files are kept and listed in a warning, files in `.generator-ignore` are kept too. After `resetChecksumsInDirectory` it is unknown whether a file was changed, so nothing is deleted.
 
 ```java
-ModelGenerator.cleanGeneratedFromChecksum(param);
+ModelGenerator.cleanGeneratedFromChecksumInDirectory(param, discriminators);
 ```
 
 ## Common Patterns
