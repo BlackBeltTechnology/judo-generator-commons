@@ -184,7 +184,7 @@ flowchart LR
 
 | File | Lines | Purpose |
 |------|-------|---------|
-| `ChainedURLTemplateLoader.java` | 1-210 | Template loading with override | 
+| `ChainedURLTemplateLoader.java` | 1-270 | Template loading with override | 
 | `TemplateHelperFinder.java` | 1-80 | Helper class discovery via annotations |
 | `StaticMethodValueResolver.java` | 1-85 | Base for helper classes |
 | `ThreadLocalContextHolder.java` | 1-45 | Context access for helpers |
@@ -303,7 +303,7 @@ public class ConfigHelper extends StaticMethodValueResolver {
 **ChainedURLTemplateLoader** features:
 - Parent-child chain for fallback
 - Override mechanism: `.override.hbs` takes precedence
-- Path ordering prevents infinite loops
+- `{{> X.hbs }}` means the original inside `X.override.hbs`, the override everywhere else
 - URL-based resource loading
 
 Example:
@@ -958,15 +958,15 @@ public class MyHelper extends StaticMethodValueResolver {
 **Symptom**: Original template used instead of override
 
 **Causes**:
-- Wrong file name (must end with `.override.hbs`)
+- Wrong file name
 - Wrong directory structure
-- Loader chain order incorrect
+- Override path is not the last URI of the loader chain
 
 **Solution**:
 ```
 base/templates/Actor.java.hbs           → Original
-override/templates/Actor.java.override.hbs → Override (CORRECT)
-override/templates/Actor.java.hbs       → Wrong (won't override)
+override/templates/Actor.java.override.hbs → Override, can include the original
+override/templates/Actor.java.hbs       → Replaces the original completely
 ```
 
 #### 4. Expression Evaluation Fails
