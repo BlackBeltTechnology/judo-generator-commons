@@ -951,7 +951,7 @@ public class MyHelper extends StaticMethodValueResolver {
 - Revert changes: `git checkout -- file.java`
 - Delete file: `rm file.java`
 - Add to ignore: `.generator-ignore` or `.generator-checksum-ignore`
-- Reset checksums: `ModelGenerator.resetChecksumsInDirectory()`; the next generation overwrites all manual changes
+- Reset checksums: `ModelGenerator.resetChecksumsInDirectory(parameter, discriminators)`; the next generation overwrites all manual changes
 
 #### 3. Template Override Not Applied
 

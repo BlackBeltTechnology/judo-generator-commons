@@ -492,7 +492,7 @@ public class ModelGenerator<M> {
             .collect(Collectors.toList());
         if (!overwrittenAfterReset.isEmpty()) {
             log.warn(
-                "Checksums were reset, {} file(s) in {} with different content are generated again, manual changes in them are lost:\n\t{}",
+                "Checksums were reset, {} file(s) in {} differ from the generated content and are written again. Formatting and manual changes in them are lost:\n\t{}",
                 overwrittenAfterReset.size(),
                 targetDirectory,
                 String.join("\n\t", overwrittenAfterReset)

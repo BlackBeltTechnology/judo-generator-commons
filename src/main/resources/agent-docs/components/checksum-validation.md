@@ -133,7 +133,8 @@ Update checksums to match current filesystem without regenerating:
 ModelGenerator.recalculateChecksumToDirectory(param);
 ```
 
-Useful after manual edits you want to "accept".
+Useful after a formatter or tool changed generated files. It does not keep manual edits: the next generation overwrites
+them.
 
 ### Clean Generated Files
 
@@ -178,9 +179,8 @@ This allows checksum validation to pass despite whitespace differences.
 - Solutions:
   - Revert: `git checkout -- path/to/file`
   - Delete: `rm path/to/file`
-  - Ignore: Add to `.generator-checksum-ignore`
-  - Accept: Run `recalculateChecksumToDirectory()`
-  - Reset: Run `resetChecksums()`
+  - Keep the edit: Add to `.generator-ignore`
+  - Give up the edit: Add to `.generator-checksum-ignore`, or run the `checksum` or `resetChecksum` goal
 
 **Issue:** Checksum mismatch after formatting
 - Configure `fileNormalizers` in generator model

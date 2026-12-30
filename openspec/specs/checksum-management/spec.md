@@ -48,7 +48,7 @@ Index files:
 
 ### Requirement: Validate checksums on generation
 
-During `writeDirectory()`, the engine SHALL compare the on-disk checksum of each tracked file against the saved checksum in the `.generated-files` index. If they differ (indicating manual modification), the engine SHALL throw an `IllegalStateException` unless the file matches a `.generator-checksum-ignore` pattern.
+During `writeDirectory()`, the engine SHALL compare the on-disk checksum of each tracked file against the saved checksum in the `.generated-files` index. If they differ (indicating manual modification), the engine SHALL throw an `IllegalStateException` unless the file matches a `.generator-checksum-ignore` or `.generator-ignore` pattern, or its saved checksum is empty (after a checksum reset).
 
 #### Scenario: Checksum match allows overwrite
 - **GIVEN** a generated file whose on-disk checksum matches the saved checksum
@@ -79,7 +79,7 @@ During `writeDirectory()`, the engine SHALL compare the on-disk checksum of each
 #### Scenario: Generation after a checksum reset
 - **GIVEN** an index whose checksums were emptied by `resetChecksum`
 - **WHEN** the generator runs
-- **THEN** all files are written again without error, and their checksums are recorded
+- **THEN** all files that do not match `.generator-ignore` are written again without error, and their checksums are recorded
 - **AND** a warning lists the files whose content on disk was different
 
 ### Requirement: Support checksum ignore patterns
