@@ -109,3 +109,23 @@ After writing files, the engine SHALL update the `.generated-files` index with n
 - **GIVEN** a generation run where a previously tracked file is no longer produced
 - **WHEN** generation completes
 - **THEN** the file is deleted from disk and its entry is removed from `.generated-files`
+
+### Requirement: Clean generated files
+
+`cleanGeneratedFromChecksumInDirectory()` SHALL delete the files of the `.generated-files` index whose checksum on disk equals the saved one, in the common directory and in the directories of the given discriminators. It SHALL NOT delete any other file.
+
+#### Scenario: Unchanged generated file
+- **GIVEN** a generated file that was not changed
+- **WHEN** clean runs
+- **THEN** the file is deleted and its entry is removed from the index
+
+#### Scenario: Changed generated file
+- **GIVEN** a generated file with a manual change
+- **WHEN** clean runs
+- **THEN** the file and its entry are kept, and a warning lists it
+- **AND** the next generation with checksum validation reports the manual change
+
+#### Scenario: Ignored file or reset checksum
+- **GIVEN** a generated file in `.generator-ignore`, or a file whose checksum is empty after a reset
+- **WHEN** clean runs
+- **THEN** the file is kept
