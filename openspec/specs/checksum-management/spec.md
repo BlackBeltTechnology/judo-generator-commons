@@ -48,7 +48,7 @@ Index files:
 
 ### Requirement: Validate checksums on generation
 
-During `writeDirectory()`, the engine SHALL compare the on-disk checksum of each tracked file against the saved checksum in the `.generated-files` index. If they differ (indicating manual modification), the engine SHALL throw an `IllegalStateException` unless the file matches a `.generator-checksum-ignore` pattern.
+During `writeDirectory()`, the engine SHALL compare the on-disk checksum of each tracked file against the saved checksum in the `.generated-files` index. If they differ (indicating manual modification), the engine SHALL throw an `IllegalStateException` unless the file matches a `.generator-checksum-ignore` or `.generator-ignore` pattern, or its saved checksum is empty (after a checksum reset).
 
 #### Scenario: Checksum match allows overwrite
 - **GIVEN** a generated file whose on-disk checksum matches the saved checksum
@@ -62,8 +62,25 @@ During `writeDirectory()`, the engine SHALL compare the on-disk checksum of each
 
 #### Scenario: Checksum mismatch bypassed by checksum-ignore
 - **GIVEN** a manually edited generated file whose path matches a pattern in `.generator-checksum-ignore`
-- **WHEN** the generator attempts to write
+- **WHEN** the generator runs and the generated content differs from the last recorded one
 - **THEN** the file is overwritten without error
+
+#### Scenario: Changed checksum-ignored file is recorded by the checksum goal
+- **GIVEN** a manually edited generated file whose path matches a pattern in `.generator-checksum-ignore`
+- **AND** `recalculateChecksumToDirectory()` ran after the edit
+- **WHEN** the generator runs, even with the same generated content
+- **THEN** the file is overwritten without error
+
+#### Scenario: Missing checksum-ignored file
+- **GIVEN** a path that matches a pattern in `.generator-checksum-ignore` and does not exist on disk
+- **WHEN** the generator runs
+- **THEN** the file is written
+
+#### Scenario: Generation after a checksum reset
+- **GIVEN** an index whose checksums were emptied by `resetChecksum`
+- **WHEN** the generator runs
+- **THEN** all files that do not match `.generator-ignore` are written again without error, and their checksums are recorded
+- **AND** a warning lists the files whose content on disk was different
 
 ### Requirement: Support checksum ignore patterns
 
