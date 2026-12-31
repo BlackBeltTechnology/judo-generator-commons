@@ -108,10 +108,6 @@ ChainedURLTemplateLoader loader = ChainedURLTemplateLoader.createFromURIs(
 ```yaml
 permission: rwxr-xr-x  # Global default
 
-templateContext:       # Global variables
-  - name: globalVar
-    expression: "#someExpression"
-
 templates:
   - name: templateId
     pathExpression: "#actorType.name + '/Actor.java'"
@@ -138,7 +134,7 @@ templates:
 | `factoryExpression` | SpringEL | No | Collection source |
 | `conditionExpression` | SpringEL | No | Generation condition |
 | `permission` | String | No | POSIX permissions |
-| `copy` | Boolean | No | Binary copy mode |
+| `copy` | Boolean | No | Binary copy mode. A missing or empty source stops the generation, unless the condition is false |
 | `exclude` | Boolean | No | Skip generation |
 
 ## Common Patterns

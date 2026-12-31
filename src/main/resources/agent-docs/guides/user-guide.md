@@ -113,10 +113,6 @@ templates:
 ```yaml
 permission: rw-r--r--        # Default permissions
 
-templateContext:             # Global variables
-  - name: version
-    expression: "'1.0.0'"
-
 templates:
   # ... template definitions
 ```

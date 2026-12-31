@@ -320,11 +320,6 @@ override/templates/actor.override.hbs → Override (used if exists)
 # Global permissions (optional)
 permission: rwxr-xr-x
 
-# Global template context (optional)
-templateContext:
-  - name: globalVar
-    expression: "#someExpression"
-
 templates:
   - name: templateId
     pathExpression: "#actorType.name + '/Actor.java'"

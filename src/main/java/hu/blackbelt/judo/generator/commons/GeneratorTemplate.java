@@ -110,7 +110,7 @@ public class GeneratorTemplate {
                     Object value = templateEvaulator.getTemplateExpressions().get(ctx.getName()).getValue(templateExpressionContext, rootObject);
                     contextBuilder.combine(ctx.getName(), value);
                 } catch (Exception e) {
-                    throw new IllegalArgumentException("Could not evaluate template context expression: " + expression.getExpressionString() + " in " + this);
+                    throw new IllegalArgumentException("Could not evaluate template context expression: " + expression.getExpressionString() + " in " + this, e);
                 }
             }
         });
