@@ -94,3 +94,10 @@ When a template is configured with `copy: true`, the engine SHALL copy the file 
 - **GIVEN** a `GeneratorTemplate` with `copy: true` and a binary file (e.g. an image)
 - **WHEN** the file is generated
 - **THEN** the binary content is copied verbatim to the output path without template rendering
+
+#### Scenario: Missing or empty source
+
+- **GIVEN** a `GeneratorTemplate` with `copy: true` whose source is missing or empty
+- **WHEN** the condition is true or not set
+- **THEN** generation SHALL stop with an error that names the template, the source and the target file
+- **AND** when the condition is false, no source is needed and there is no error

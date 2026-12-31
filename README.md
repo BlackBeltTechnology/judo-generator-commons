@@ -625,11 +625,6 @@ Template configurations are defined in YAML files (e.g., `project.yaml`). Here's
 # Optional global permission for all templates
 permission: rwxr-xr-x
 
-# Optional global template context variables
-templateContext:
-  - name: projectName
-    expression: "#model.name"
-
 templates:
   - name: entityClass                                    # 1
     pathExpression: "#actorType.name + '.java'"          # 2
