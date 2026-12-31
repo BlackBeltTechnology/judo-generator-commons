@@ -87,7 +87,8 @@ public class ModelGenerator<M> {
             } catch (Exception e) {
                 throw new IllegalArgumentException(
                     "Could not evaluate condition expression in " +
-                        generatorTemplate.toString()
+                        generatorTemplate.toString(),
+                    e
                 );
             }
         }
@@ -113,19 +114,28 @@ public class ModelGenerator<M> {
                 location = location.substring(1);
             }
             location = generatorContext.getTemplateLoader().resolve(location);
+            Exception cause = null;
             try {
                 URL resource = generatorContext
                     .getUrlResolver()
                     .getResource(location);
                 if (resource != null) {
-                    generatedFile.setContent(
-                        ByteStreams.toByteArray(resource.openStream())
-                    );
-                } else {
-                    log.error("Could not locate: " + location);
+                    try (InputStream source = resource.openStream()) {
+                        generatedFile.setContent(ByteStreams.toByteArray(source));
+                    }
                 }
             } catch (Exception e) {
-                log.error("Could not resolve: " + location);
+                cause = e;
+            }
+            if (generatedFile.getContent() == null) {
+                String message =
+                    "Could not copy " + location + " to " + generatedFile.getPath() +
+                    ", the file is missing or empty in " + generatorTemplate;
+                // a file whose condition is false is not written, so it needs no source
+                if (condition) {
+                    throw new IllegalArgumentException(message, cause);
+                }
+                log.debug(message);
             }
         } else {
             StringWriter sourceFile = new StringWriter();
