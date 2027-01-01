@@ -84,13 +84,13 @@ Updates checksums to match current filesystem without regenerating.
 
 ---
 
-#### cleanGeneratedFromChecksum
+#### cleanGeneratedFromChecksumInDirectory
 
 ```java
-public static void cleanGeneratedFromChecksum(GeneratorParameter generatorParameter)
+public static <T> void cleanGeneratedFromChecksumInDirectory(GeneratorParameter<T> parameter, Collection<T> discriminators)
 ```
 
-Removes all files tracked in the checksum index.
+Deletes the generated files that nobody changed. Changed files are kept and listed in a warning, files in `.generator-ignore` are kept too. Files whose checksum was reset by `resetChecksumsInDirectory` are kept too, because it is unknown whether they were changed. `cleanGeneratedFromChecksum(parameter)` does the same for the common target directory only.
 
 **Use case:** Clean generated files before fresh generation.
 
@@ -200,8 +200,7 @@ Template loader with override support.
 
 ```java
 public static ChainedURLTemplateLoader createFromURIs(
-    List<URI> uris,
-    String prefix
+    Collection<URI> uris
 )
 ```
 
@@ -209,14 +208,14 @@ Creates loader chain from URIs.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| uris | List<URI> | URIs to search (first has highest priority) |
-| prefix | String | Template path prefix |
+| uris | Collection<URI> | URIs to search (last has highest priority) |
 
 **Returns:** Configured loader chain
 
 **Override behavior:**
 - Template `foo.hbs` can be overridden by `foo.override.hbs`
-- First URI with matching template wins
+- Last URI with matching template wins
+- Inside `X.override.hbs`, `{{> X.hbs }}` includes the original. Everywhere else, including inside the original itself, the same name means the override. This needs the `Handlebars` of `ModelGeneratorContext.createHandlebars()`.
 
 ---
 

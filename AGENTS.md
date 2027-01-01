@@ -54,7 +54,7 @@ flowchart TD
     GM --> GT
 ```
 
-**ModelGenerator** - Central orchestrator with methods: `generateToDirectory()`, `resetChecksums()`, `recalculateChecksumToDirectory()`, `cleanGeneratedFromChecksum()`
+**ModelGenerator** - Central orchestrator with methods: `generateToDirectory()`, `resetChecksums()`, `recalculateChecksumToDirectory()`, `cleanGeneratedFromChecksumInDirectory()` (deletes unchanged generated files only)
 
 **ModelGeneratorContext** - State management: Handlebars engine, SpringEL context, helper registration, value resolvers
 
@@ -266,7 +266,7 @@ public class ConfigHelper extends StaticMethodValueResolver {
 **ChainedURLTemplateLoader** features:
 - Parent-child chain for fallback
 - Override mechanism: `.override.hbs` takes precedence
-- Path ordering prevents infinite loops
+- `{{> X.hbs }}` means the original inside `X.override.hbs`, the override everywhere else
 - URL-based resource loading
 
 Example:
@@ -384,15 +384,16 @@ docs/**
 3. Compare:
    - Match → File unchanged, may skip write
    - Mismatch → File manually modified
-     - If in .generator-checksum-ignore or .generator-ignore → No error, file not written
+     - If in .generator-checksum-ignore → No error, written when generated checksum differs from the saved one
+     - If the saved checksum is empty (after a reset) → No error, written again, overwritten files are logged as a warning
      - Else → Error: "Generated file modified"
 4. Write new checksums to .generated-files
 ```
 
 **Checksum Ignore** (`.generator-checksum-ignore`):
-- Same glob format as .generator-ignore
-- Skips the checksum check; a matching file is never written, not even when it is missing
-- Use case: Intentional manual edits
+- Same GLOB format as .generator-ignore
+- Allows overwriting manually modified files, also writes missing ones
+- Use case: files that a formatter or tool changes. To keep an edit, use .generator-ignore
 
 **Implementation** (`ChecksumUtil.java`):
 - MD5 hash via MessageDigest
@@ -894,7 +895,7 @@ public class MyHelper extends StaticMethodValueResolver {
 - Revert changes: `git checkout -- file.java`
 - Delete file: `rm file.java`
 - Add to ignore: `.generator-ignore` or `.generator-checksum-ignore`
-- Accept the files on disk: `ModelGenerator.recalculateChecksumToDirectory()`; the next generation can then overwrite them
+- Reset checksums: `ModelGenerator.resetChecksumsInDirectory(parameter, discriminators)`; the next generation overwrites all manual changes
 
 #### 3. Template Override Not Applied
 
@@ -903,13 +904,13 @@ public class MyHelper extends StaticMethodValueResolver {
 **Causes**:
 - Wrong file name (must be `.override.hbs`, or the same name in a later URI)
 - Wrong directory structure
-- Loader chain order incorrect
+- Override path is not the last URI of the loader chain
 
 **Solution**:
 ```
 base/templates/Actor.java.hbs           → Original
-override/templates/Actor.java.override.hbs → Override (CORRECT)
-override/templates/Actor.java.hbs       → Also overrides when its URI comes later
+override/templates/Actor.java.override.hbs → Override, can include the original
+override/templates/Actor.java.hbs       → Replaces the original completely
 ```
 
 #### 4. Expression Evaluation Fails

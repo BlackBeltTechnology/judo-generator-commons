@@ -55,12 +55,12 @@ The engine SHALL be able to produce a ZIP archive of generated files instead of 
 
 ### Requirement: Reset and recalculate checksums
 
-The engine SHALL provide methods to reset all checksums (deleting `.generated-files` index) and to recalculate checksums from existing files on disk.
+The engine SHALL provide methods to reset all checksums (emptying them in the `.generated-files` index) and to recalculate checksums from existing files on disk.
 
 #### Scenario: Reset checksums
 - **GIVEN** a target directory with an existing `.generated-files` index
-- **WHEN** `ModelGenerator.resetChecksums(targetDir)` is called
-- **THEN** the `.generated-files` index file is deleted
+- **WHEN** `ModelGenerator.resetGeneratedFilesChecksum(targetDir, indexName)` is called
+- **THEN** the `.generated-files` index keeps all paths, with empty checksums
 
 #### Scenario: Recalculate checksums
 - **GIVEN** a target directory with generated files and a `.generated-files` index

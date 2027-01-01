@@ -36,7 +36,7 @@ import lombok.*;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Generator model describes a collection of generator template and global expression mapped to variables.
+ * Generator model describes a collection of generator templates and their default permission.
  */
 @Slf4j
 @NoArgsConstructor

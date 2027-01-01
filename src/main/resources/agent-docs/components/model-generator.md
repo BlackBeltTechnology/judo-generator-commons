@@ -52,8 +52,8 @@ ModelGenerator.resetChecksums(param);
 // Recalculate checksums without regenerating
 ModelGenerator.recalculateChecksumToDirectory(param);
 
-// Clean generated files based on checksum index
-ModelGenerator.cleanGeneratedFromChecksum(param);
+// Delete unchanged generated files, keep changed ones
+ModelGenerator.cleanGeneratedFromChecksumInDirectory(param, discriminators);
 ```
 
 ## Common Patterns
@@ -65,7 +65,7 @@ ModelGenerator.cleanGeneratedFromChecksum(param);
 | `generateToDirectory()` | Main generation entry point |
 | `resetChecksums()` | Clear validation state |
 | `recalculateChecksumToDirectory()` | Refresh checksums |
-| `cleanGeneratedFromChecksum()` | Remove tracked files |
+| `cleanGeneratedFromChecksumInDirectory()` | Delete unchanged generated files, keep changed ones |
 
 ### Generation Flow
 

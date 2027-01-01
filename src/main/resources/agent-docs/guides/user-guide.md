@@ -113,10 +113,6 @@ templates:
 ```yaml
 permission: rw-r--r--        # Default permissions
 
-templateContext:             # Global variables
-  - name: version
-    expression: "'1.0.0'"
-
 templates:
   # ... template definitions
 ```
@@ -189,7 +185,7 @@ config/*.properties
 Create `.generator-checksum-ignore` to allow regenerating modified files:
 
 ```
-# Always regenerate these
+# No error for manual changes, any later generation can overwrite them
 generated/config/*.xml
 ```
 
@@ -217,13 +213,14 @@ Override templates without modifying originals:
    override/templates/Entity.java.override.hbs
    ```
 
-2. Configure loader chain (override first):
+2. Configure loader chain (override last):
    ```java
    ChainedURLTemplateLoader.createFromURIs(
-       Arrays.asList(overrideUri, baseUri),
-       "templates"
+       Arrays.asList(baseUri, overrideUri)
    );
    ```
+
+Inside `X.override.hbs`, `{{> X.hbs }}` includes the original. Everywhere else, including inside the original itself, the same name means the override. This needs the `Handlebars` of `ModelGeneratorContext.createHandlebars()`, which the generators use.
 
 ## Whitespace-Tolerant Comparison
 
@@ -256,8 +253,8 @@ path/to/file.java
 
 Options:
 1. Revert file: `git checkout -- path/to/file.java`
-2. Add to ignore: `.generator-checksum-ignore`
-3. Reset checksums: `ModelGenerator.resetChecksums(param)`
+2. Keep the edit: add the file to `.generator-ignore`
+3. Give up the edit: add the file to `.generator-checksum-ignore`, or run the `resetChecksum` goal
 
 ### Template not found
 

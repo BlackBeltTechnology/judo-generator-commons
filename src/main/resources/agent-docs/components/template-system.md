@@ -84,16 +84,20 @@ override/templates/Actor.java.override.hbs → Override (used if exists)
 
 Features:
 - Override mechanism via `.override.hbs` suffix
-- Path ordering prevents infinite loops
+- The override is used every time the template is loaded, as a template or as a partial
+- A file with the same name in a later URI replaces the original completely
 - URL-based resource loading
 - Parent loader fallback
+
+Inside `X.override.hbs`, `{{> X.hbs }}` includes the original. Everywhere else, including inside the original itself, the same name means the override. This needs the `Handlebars` of `ModelGeneratorContext.createHandlebars()`, which the generators use. The original must not include the override through another partial, that is an endless loop.
+
+An `.override.hbs` file is only looked up in the last URI of the chain.
 
 ### Creating Loader Chain
 
 ```java
 ChainedURLTemplateLoader loader = ChainedURLTemplateLoader.createFromURIs(
-    Arrays.asList(overrideUri, baseUri),
-    "templates"
+    Arrays.asList(baseUri, overrideUri) // the last one has the highest priority
 );
 ```
 
@@ -103,10 +107,6 @@ ChainedURLTemplateLoader loader = ChainedURLTemplateLoader.createFromURIs(
 
 ```yaml
 permission: rwxr-xr-x  # Global default
-
-templateContext:       # Global variables
-  - name: globalVar
-    expression: "#someExpression"
 
 templates:
   - name: templateId
@@ -134,7 +134,7 @@ templates:
 | `factoryExpression` | SpringEL | No | Collection source |
 | `conditionExpression` | SpringEL | No | Generation condition |
 | `permission` | String | No | POSIX permissions |
-| `copy` | Boolean | No | Binary copy mode |
+| `copy` | Boolean | No | Binary copy mode. A missing or empty source stops the generation, unless the condition is false |
 | `exclude` | Boolean | No | Skip generation |
 
 ## Common Patterns
@@ -145,7 +145,7 @@ To customize a generated file without modifying the original:
 
 1. Create file with `.override.hbs` suffix
 2. Place in override template directory
-3. Configure loader with override path first
+3. Configure the loader with the override path last
 
 ### Conditional Generation
 
