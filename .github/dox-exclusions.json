@@ -1,0 +1,6 @@
+[
+  {
+    "path": "src/main/resources/agent-docs",
+    "reason": "Assistant documentation, packaged as a product artifact"
+  }
+]
