@@ -45,7 +45,7 @@ flowchart TD
     MG[ModelGenerator<br/>Central orchestrator]
     MGC[ModelGeneratorContext<br/>State & configuration]
     GM[GeneratorModel<br/>Template collection]
-    TE[TemplateEvaluator<br/>Expression evaluation]
+    TE[TemplateEvaulator<br/>Expression evaluation]
     GT[GeneratorTemplate<br/>Single template config]
 
     MG --> MGC
@@ -60,7 +60,7 @@ flowchart TD
 
 **GeneratorModel** - Template collection: YAML deserialization, override mechanism, global config
 
-**TemplateEvaluator** - Expression evaluation: factory, path, and condition expressions
+**TemplateEvaulator** - Expression evaluation: factory, path, and condition expressions
 
 **GeneratorTemplate** - Single template config: pathExpression, factoryExpression, conditionExpression, templateContext, actorTypeBased, permissions
 
@@ -84,7 +84,7 @@ flowchart TD
    - `createGeneratorContext()` - builds context with helpers
    - `generatorModelBuilder()` - YAML-based model factory
 
-5. **Value Object Pattern**: Immutable data carriers
+5. **Data carriers**: Lombok builders with getters and setters
    - `GeneratedFile`, `GeneratorFileEntry`
 
 ## Generation Workflow
@@ -146,10 +146,10 @@ flowchart TD
     GT --> SEC[StandardEvaluationContext]
     SEC --> H[Register helper methods]
     SEC --> V[Set variables: self, model, actorType]
-    GT --> HT{templateName?}
-    HT -->|null| IT[Inline template]
-    HT -->|path| NT[Load from URL]
-    GT --> TE[TemplateEvaluator instantiation]
+    GT --> HT{inline template set?}
+    HT -->|yes| IT[Inline template]
+    HT -->|no| NT[Load templateName from URL]
+    GT --> TE[TemplateEvaulator instantiation]
 ```
 
 ---
@@ -169,45 +169,8 @@ flowchart LR
 
 ## Key Files Reference
 
-### Core Generation (`src/main/java/hu/blackbelt/judo/generator/commons/`)
-
-| File | Lines | Purpose | Key Methods |
-|------|-------|---------|-------------|
-| `ModelGenerator.java` | 1-450 | Central orchestrator | `generateToDirectory()`, `writeDirectory()`, `resetChecksums()` |
-| `ModelGeneratorContext.java` | 1-95 | State container | `createHandlebars()`, `createSpringEvaluationContext()` |
-| `GeneratorModel.java` | 1-70 | Template collection | `loadYamlURL()`, `overrideTemplates()` |
-| `GeneratorTemplate.java` | 1-110 | Single template config | `evalToContextBuilder()` |
-| `TemplateEvaulator.java` | 1-65 | Expression evaluator | `getFactoryExpressionResultOrValue()` |
-| `GeneratorParameter.java` | 1-40 | Configuration builder | Builder pattern fields |
-
-### Template System
-
-| File | Lines | Purpose |
-|------|-------|---------|
-| `ChainedURLTemplateLoader.java` | 1-270 | Template loading with override | 
-| `TemplateHelperFinder.java` | 1-80 | Helper class discovery via annotations |
-| `StaticMethodValueResolver.java` | 1-85 | Base for helper classes |
-| `ThreadLocalContextHolder.java` | 1-45 | Context access for helpers |
-| `TemplateSpringELExpression.java` | 1-35 | Expression POJO |
-
-### Utilities
-
-| File | Lines | Purpose |
-|------|-------|---------|
-| `ChecksumUtil.java` | 1-55 | MD5 hash calculation |
-| `GeneratorIgnore.java` | 1-110 | GLOB-based file exclusion |
-| `ChecksumIgnore.java` | 1-110 | Checksum validation override |
-| `GitIgnoreSynchronizer.java` | 1-130 | Maintains .gitignore with markers |
-| `UriHelper.java` | 1-55 | URI manipulation utilities |
-| `StringHelper.java` | 1-80 | String transformation helpers |
-
-### Data Models
-
-| File | Purpose |
-|------|---------|
-| `GeneratedFile.java` | Single generated file (path, content, permissions) |
-| `GeneratorFileEntry.java` | Persisted entry (path, checksum) |
-| `GeneratorResult.java` | Generation result container |
+Every class and test has one row in `src/main/java/hu/blackbelt/judo/generator/commons/AGENTS.md` or
+`src/test/java/hu/blackbelt/judo/generator/commons/AGENTS.md`; read the row before you open or change the file.
 
 ### Annotations (`annotations/`)
 
@@ -339,10 +302,10 @@ templates:
 
 | Property | Type | Required | Description |
 |----------|------|----------|-------------|
-| `name` | String | Yes | Unique template identifier (for overrides) |
+| `name` | String | No | Template identifier for overrides; an override without `name` is matched by `templateName` |
 | `pathExpression` | SpringEL | Yes | Evaluates to output file path |
-| `templateName` | String | No | Handlebars template path (null for inline) |
-| `actorTypeBased` | Boolean | No | Iterate over actor types (default: false) |
+| `templateName` | String | No | Handlebars template path; not used when inline text is set in `template` |
+| `actorTypeBased` | Boolean | No | Iterate over actor types (default: true) |
 | `factoryExpression` | SpringEL | No | Returns collection to iterate |
 | `conditionExpression` | SpringEL | No | Boolean; skip if false |
 | `templateContext` | List | No | Extra variables for template |
@@ -383,24 +346,14 @@ templates:
 
 **File**: `.generator-ignore` (at root or subdirectories)
 
-**Format**: GLOB patterns (same as .gitignore)
+**Format**: Java NIO `glob:` patterns, one per line, relative to the directory of the ignore file.
+Unlike `.gitignore`: no `#` comments, no `!` exceptions; `*.php` matches only in that directory and `**/*.php` only below it.
 
 **Examples**:
 ```
-# Ignore specific file
 src/main/CustomFile.java
-
-# Ignore pattern
 **/*.php
-*.log
-
-# Ignore directory
-target/
 docs/**
-
-# Exception pattern
-generated/*
-!generated/important.txt
 ```
 
 **Implementation** (`GeneratorIgnore.java`):
@@ -411,8 +364,8 @@ generated/*
 
 **Behavior**:
 - File still in index (.generated-files)
-- Checksum checks still performed
-- File writing skipped
+- Checksum check skipped
+- File neither written nor deleted as stale
 
 ### 2. Checksum Validation
 
@@ -444,7 +397,7 @@ generated/*
 
 **Implementation** (`ChecksumUtil.java`):
 - MD5 hash via MessageDigest
-- Streaming calculation with DigestInputStream
+- Streaming calculation with DigestOutputStream
 - Zero-padded 32-character hex string
 
 ### 3. Permission Management
@@ -498,11 +451,15 @@ fileNormalizers:
 | `rust` | .rs | Remove use statements, collapse whitespace |
 | `go` | .go | Remove imports, collapse whitespace |
 | `python` | .py | Remove imports, collapse whitespace |
+| `xml` | .xml | Remove comments and XML declaration, collapse whitespace |
+| `html` | .html, .htm | Remove comments, collapse whitespace |
+| `css` | .css | Remove comments, collapse whitespace |
+| `json` | .json | Remove trailing commas, newlines and whitespace around structural characters |
 
 **Normalization Order**:
 1. Line endings: CRLF → LF (always)
-2. Boolean flags: tabs → double spaces → newlines
-3. Custom regex patterns (in configured order)
+2. Custom regex patterns (in configured order)
+3. Boolean flags: tabs → double spaces → newlines
 
 **Workflow**:
 ```
@@ -576,14 +533,6 @@ pathExpression: "#upperCase(#actorType.name) + '.java'"
 - Root object varies (self, model, actorType)
 
 ## Testing Strategy
-
-### Test Files
-
-| File | Tests | Coverage |
-|------|-------|----------|
-| `ModelGeneratorTest.java` | 9 tests | File writing, checksums, ignore, gitignore |
-| `GeneratorIgnoreTest.java` | 6 tests | GLOB pattern matching, hierarchy |
-| `ChecksumIgnoreTest.java` | 6 tests | Checksum ignore patterns |
 
 ### Testing Patterns
 
@@ -953,7 +902,7 @@ public class MyHelper extends StaticMethodValueResolver {
 **Symptom**: Original template used instead of override
 
 **Causes**:
-- Wrong file name
+- Wrong file name (must be `.override.hbs`, or the same name in a later URI)
 - Wrong directory structure
 - Override path is not the last URI of the loader chain
 
@@ -1114,7 +1063,7 @@ conditionExpression: "#actorType.hasChanges()"
 | File | Purpose |
 |------|---------|
 | `.generator-ignore` | Exclude files from generation |
-| `.generator-checksum-ignore` | Allow overwriting modified files |
+| `.generator-checksum-ignore` | Skip the checksum check; matching files are not written |
 | `.generated-files` | Checksum index for common files |
 | `.generated-files-[actor]` | Checksum index for actor files |
 | `.gitignore` | Git ignore with JUDO block |
@@ -1124,7 +1073,7 @@ conditionExpression: "#actorType.hasChanges()"
 | Class | Method | Purpose |
 |-------|--------|---------|
 | `ModelGenerator` | `generateToDirectory()` | Main entry point |
-| `ModelGenerator` | `resetChecksums()` | Clear validation |
+| `ModelGenerator` | `resetChecksums()` | No effect: creates the reset actions but does not run them |
 | `ModelGenerator` | `recalculateChecksumToDirectory()` | Refresh checksums |
 | `GeneratorParameter.Builder` | `build()` | Configure generation |
 | `TemplateHelperFinder` | `collectHelpers()` | Find helper classes |
@@ -1287,3 +1236,80 @@ openspec archive <change-id> --yes
 **Last Updated**: 2025-12-04
 **Version**: 1.0.0-SNAPSHOT
 **Maintainer**: BlackBelt Technology
+
+<!-- dox-doctrine -->
+## Documentation Update Protocol (WRITE discipline)
+
+Per-directory `AGENTS.md` files form a tree. Each directory `AGENTS.md` is the
+per-file record for the files in that directory. This module-root `AGENTS.md`
+holds doctrine + architecture pointers only — never a per-file index.
+
+**Keep the root lean.** This file loads into every agent turn — every byte costs
+tokens on every turn. A verbose root file buries the rules the model must follow
+(signal dilution) and measurably degrades adherence; a lean file keeps doctrine
+salient. Default assumption: your update does NOT belong in the root — route it
+by the table below.
+
+**Route every doc update by kind:**
+
+| Kind of update | Goes in |
+|---|---|
+| New file in a directory, or its per-file detail / change history | Nearest directory `AGENTS.md`. Add a `` | `<basename>` | <purpose> | `` row, path-alphabetical. |
+| Data flow, protocol, architecture rationale | `docs/architecture.md` or a `docs/<topic>.md` |
+| End-user / developer setup | `README.md` |
+| Cross-cutting rule every agent needs every turn (rare) | this module-root `AGENTS.md` |
+
+**Read before editing (chain walk).** Before editing a file, read the nearest
+`AGENTS.md` chain root→leaf so you know the file's recorded purpose, contracts,
+and change history. Do not edit blind.
+
+**Update after editing (closeout pass).** After changing a file, update its row
+in the nearest directory `AGENTS.md`: find the file's row, update its purpose in
+place; if absent, add it in path-alphabetical order. New directory → scaffold
+its `AGENTS.md`. One row per file. The purpose carries a one-line summary, key
+exported symbols, contracts/invariants, and `See change: <id>` history.
+
+**Row style (caveman).** Short declarative fragments. Drop articles. Subject →
+verb → object, present tense. One fact per row. Prefer concrete tokens (paths,
+symbols, env vars) over prose. Keep identifiers verbatim.
+
+**Size rule — split an over-large directory `AGENTS.md` file-based.** pi
+auto-injects a directory `AGENTS.md` on every turn when cwd sits at/below it, so
+an over-large directory `AGENTS.md` is not supported. Split it file-based: a row
+exceeding the length threshold promotes to a per-file `<File>.AGENTS.md`
+sidecar carrying that file's full detail (including every `See change:`). The
+sidecar is pull-only — its name is not `AGENTS.md`, so pi never auto-injects it
+— yet it stays search-indexed (`agents` doc_type). The directory `AGENTS.md`
+keeps a one-line summary plus a `→ see `<File>.AGENTS.md`` pointer. Rows within
+the threshold stay verbatim (lossless).
+
+## Finding docs (READ discipline)
+
+`kb_*` tools are faster and cheaper than raw search — they return a one-line
+purpose + key exports per file, not raw bytes. **This fires on the ACTION, not
+the intent** — before you `grep`/`rg` for a symbol, `cat`/read a file to learn
+what it does, or chase an import, the kb call goes first. It fires **even
+mid-task when you already know the file**; knowing the file does not exempt you.
+When your reflex is the left column, run the right column instead:
+
+| You're about to… | Do this FIRST instead |
+|---|---|
+| `grep -rn "SymbolName" src/` — find where a fn / type / const lives | `kb_search --doc-type agents "SymbolName"` — tree indexes key exports per file |
+| `grep -rn "feature\|topic" src/` — how does X work / where's X handled | `kb_search "feature topic"` |
+| `cat` / read a file just to learn its purpose before editing | `kb agents <path>` — one-line purpose + exports + change history |
+| chase imports / callers across files | `kb_neighbors <path\|heading>` |
+| read one doc section in full | `kb_get <path> <section>` |
+
+**Fall-through (explicit):** if the kb call returns nothing relevant, `rg` /
+source read is allowed — then add the missing directory `AGENTS.md` row per the
+WRITE discipline. kb does NOT replace grep; it goes first.
+
+<!-- dox-check -->
+## Pull request check for `AGENTS.md` rows
+
+A check fails a pull request when a changed file's row was not updated, a file has no row, or a row names a
+missing file. Run it before you push: `python3 .github/scripts/check-dox.py --base origin/develop`
+(`origin/master` in a repository without `develop`).
+
+Row still right after the change? Put this in the last lines of a commit message, only after reading the row:
+`Dox-Unchanged: <reason>`
