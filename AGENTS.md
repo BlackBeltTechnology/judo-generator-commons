@@ -304,7 +304,7 @@ templates:
 |----------|------|----------|-------------|
 | `name` | String | No | Template identifier for overrides; an override without `name` is matched by `templateName` |
 | `pathExpression` | SpringEL | Yes | Evaluates to output file path |
-| `templateName` | String | No | Handlebars template path; not used when inline text is set in `template` |
+| `templateName` | String | No | Handlebars template path; not used when inline text is set in `template`; with `copy: true` always the file to copy |
 | `actorTypeBased` | Boolean | No | Iterate over actor types (default: true) |
 | `factoryExpression` | SpringEL | No | Returns collection to iterate |
 | `conditionExpression` | SpringEL | No | Boolean; skip if false |
@@ -1063,7 +1063,7 @@ conditionExpression: "#actorType.hasChanges()"
 | File | Purpose |
 |------|---------|
 | `.generator-ignore` | Exclude files from generation |
-| `.generator-checksum-ignore` | Skip the checksum check; matching files are not written |
+| `.generator-checksum-ignore` | Suppress the checksum error for matching files; they are still overwritten when the generated content changes |
 | `.generated-files` | Checksum index for common files |
 | `.generated-files-[actor]` | Checksum index for actor files |
 | `.gitignore` | Git ignore with JUDO block |
@@ -1307,9 +1307,12 @@ WRITE discipline. kb does NOT replace grep; it goes first.
 <!-- dox-check -->
 ## Pull request check for `AGENTS.md` rows
 
-A check fails a pull request when a changed file's row was not updated, a file has no row, or a row names a
-missing file. Run it before you push: `python3 .github/scripts/check-dox.py --base origin/develop`
+`.github/workflows/dox.yml` reports on a pull request: a changed file whose row was not updated, a new file in
+`src/` without a row, a new source directory in `src/` without an `AGENTS.md`, and a row that names a missing file.
+Files in the repository root are not checked. With `--mode warn` in the workflow it only reports, with `--mode fail`
+it fails the pull request. Run it before you push: `python3 .github/scripts/check-dox.py --base origin/develop`
 (`origin/master` in a repository without `develop`).
 
-Row still right after the change? Put this in the last lines of a commit message, only after reading the row:
+Rows still right after the change? End a commit message with an empty line and then this line:
 `Dox-Unchanged: <reason>`
+It counts for every unchanged row of the pull request, so read them all first.
